@@ -1,8 +1,35 @@
 # Abdullaah's Turn-Based Game
 
-A choose-your-path, turn-based game. The story and branching structure were
-written by hand by Abdullaah. This repository is the basis for turning that
-script into a playable game.
+A choose-your-path adventure set in Morvane. Explore the low-poly 3D world,
+spar, and cast words of magic, then decide what happens next through Abdullaah’s
+48-scene story. Progress, endings and settings save in the current browser.
+
+**[Play on GitHub Pages](https://faisal-shah.github.io/abdullaah-turn-based-game/)**
+
+## Controls
+
+| Action | Keyboard | Touch |
+| --- | --- | --- |
+| Move | WASD or arrow keys | On-screen arrows |
+| Sprint | Hold Shift while moving | — |
+| Approach or interact | E | Tap the action next to the marker prompt |
+| Strike, parry, dodge | J, K, L | Tap the duel buttons |
+| Choose a story option or cast a word | 1, 2, 3 | Tap its button |
+
+Landscape keeps the world and choices side by side on phones. **Story mode**
+plays the whole script through choices alone and remains available when WebGL 2
+is unavailable. The journal keeps discovered endings when you retry or restart.
+
+## Run locally
+
+With Node.js 24 installed, run `npm ci` and `npm run dev`. Run `npm test` to
+validate the story, combat, levels and asset licenses. To test the production
+build at a project subpath, run `npm run build`, `npx playwright install
+chromium`, then `npm run test:browser`. Add `?scene=17` (or another scene
+number) to preview a scene without changing your saved journey.
+
+The Pages workflow builds and deploys `dist/` on pushes to `main`. The site uses
+relative paths so it can also be served by a static host under any subpath.
 
 ## Contents
 
@@ -11,6 +38,8 @@ script into a playable game.
 | `notes/original-notes.md` | The 31 handwritten pages, transcribed, cleaned up, and formatted in page order. |
 | `notes/completed-story.md` | The full script with every gap filled and the unwritten branches (Scenes 44 to 48) written, in his voice. Decisions are listed at the top. |
 | `docs/` | Game design, free-asset catalog, tech stack and build plan for turning the story into a three.js game. Start with `docs/DESIGN.md`. |
+| `src/` | TypeScript story and combat rules, the game interface, and three.js locations. |
+| `CREDITS.md` | Asset creators, licenses and sources. |
 | `CLAUDE.md` | Brief for the agent that builds the game. |
 | `notes/raw/` | The raw transcription, one file per page (`01.txt` to `31.txt`), unedited. |
 

@@ -1,5 +1,10 @@
 # Tech Stack
 
+The implementation uses the pinned three.js, Vite, TypeScript, Vitest and
+Playwright releases below. It uses the lightweight grid collision option and
+Web Audio synthesis. Level layouts live in `src/data/levels.json`. Rendering and
+effects are built in three.js and CSS.
+
 All free and open source. Versions were read from npm on 2026-12-11. Pin exact
 versions in `package.json`.
 

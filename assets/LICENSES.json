@@ -1,0 +1,156 @@
+{
+  "models/player.glb": {
+    "author": "KayKit / Kay Lousberg",
+    "source": "https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0",
+    "download": "https://raw.githubusercontent.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0/672074b73ba276876a19e8816ecdc5241817ab47/addons/kaykit_character_pack_adventures/Characters/gltf/Rogue.glb",
+    "license": "CC0-1.0",
+    "licenseFile": "licenses/KayKit-CC0.txt"
+  },
+  "models/mage.glb": {
+    "author": "KayKit / Kay Lousberg",
+    "source": "https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0",
+    "download": "https://raw.githubusercontent.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0/672074b73ba276876a19e8816ecdc5241817ab47/addons/kaykit_character_pack_adventures/Characters/gltf/Mage.glb",
+    "license": "CC0-1.0",
+    "licenseFile": "licenses/KayKit-CC0.txt"
+  },
+  "models/guard.glb": {
+    "author": "KayKit / Kay Lousberg",
+    "source": "https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0",
+    "download": "https://raw.githubusercontent.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0/672074b73ba276876a19e8816ecdc5241817ab47/addons/kaykit_character_pack_adventures/Characters/gltf/Knight.glb",
+    "license": "CC0-1.0",
+    "licenseFile": "licenses/KayKit-CC0.txt"
+  },
+  "models/hooded.glb": {
+    "author": "KayKit / Kay Lousberg",
+    "source": "https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0",
+    "download": "https://raw.githubusercontent.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0/672074b73ba276876a19e8816ecdc5241817ab47/addons/kaykit_character_pack_adventures/Characters/gltf/Rogue_Hooded.glb",
+    "license": "CC0-1.0",
+    "licenseFile": "licenses/KayKit-CC0.txt"
+  },
+  "models/skeleton.glb": {
+    "author": "KayKit / Kay Lousberg",
+    "source": "https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Skeletons-1.0",
+    "download": "https://raw.githubusercontent.com/KayKit-Game-Assets/KayKit-Character-Pack-Skeletons-1.0/15b62b9bad122f72926c10fb14d622c73819fa54/addons/kaykit_character_pack_skeletons/Characters/gltf/Skeleton_Warrior.glb",
+    "license": "CC0-1.0",
+    "licenseFile": "licenses/KayKit-CC0.txt"
+  },
+  "models/wall.glb": {
+    "author": "KayKit / Kay Lousberg",
+    "source": "https://github.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0",
+    "download": "https://raw.githubusercontent.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0/b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/wall.gltf.glb",
+    "license": "CC0-1.0",
+    "licenseFile": "licenses/KayKit-CC0.txt"
+  },
+  "models/arch.glb": {
+    "author": "KayKit / Kay Lousberg",
+    "source": "https://github.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0",
+    "download": "https://raw.githubusercontent.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0/b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/wall_arched.gltf.glb",
+    "license": "CC0-1.0",
+    "licenseFile": "licenses/KayKit-CC0.txt"
+  },
+  "models/grate.glb": {
+    "author": "KayKit / Kay Lousberg",
+    "source": "https://github.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0",
+    "download": "https://raw.githubusercontent.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0/b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/wall_gated.gltf.glb",
+    "license": "CC0-1.0",
+    "licenseFile": "licenses/KayKit-CC0.txt"
+  },
+  "models/floor.glb": {
+    "author": "KayKit / Kay Lousberg",
+    "source": "https://github.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0",
+    "download": "https://raw.githubusercontent.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0/b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/floor_tile_small.gltf.glb",
+    "license": "CC0-1.0",
+    "licenseFile": "licenses/KayKit-CC0.txt"
+  },
+  "models/torch.glb": {
+    "author": "KayKit / Kay Lousberg",
+    "source": "https://github.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0",
+    "download": "https://raw.githubusercontent.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0/b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/torch_mounted.gltf.glb",
+    "license": "CC0-1.0",
+    "licenseFile": "licenses/KayKit-CC0.txt"
+  },
+  "models/bed.glb": {
+    "author": "KayKit / Kay Lousberg",
+    "source": "https://github.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0",
+    "download": "https://raw.githubusercontent.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0/b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/bed_decorated.gltf.glb",
+    "license": "CC0-1.0",
+    "licenseFile": "licenses/KayKit-CC0.txt"
+  },
+  "models/barrel.glb": {
+    "author": "KayKit / Kay Lousberg",
+    "source": "https://github.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0",
+    "download": "https://raw.githubusercontent.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0/b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/barrel_large.gltf.glb",
+    "license": "CC0-1.0",
+    "licenseFile": "licenses/KayKit-CC0.txt"
+  },
+  "models/crate.glb": {
+    "author": "KayKit / Kay Lousberg",
+    "source": "https://github.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0",
+    "download": "https://raw.githubusercontent.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0/b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/box_large.gltf.glb",
+    "license": "CC0-1.0",
+    "licenseFile": "licenses/KayKit-CC0.txt"
+  },
+  "models/bookshelf.glb": {
+    "author": "KayKit / Kay Lousberg",
+    "source": "https://github.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0",
+    "download": "https://raw.githubusercontent.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0/b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/shelf_large.gltf.glb",
+    "license": "CC0-1.0",
+    "licenseFile": "licenses/KayKit-CC0.txt"
+  },
+  "models/table.glb": {
+    "author": "KayKit / Kay Lousberg",
+    "source": "https://github.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0",
+    "download": "https://raw.githubusercontent.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0/b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/table_medium_decorated_A.gltf.glb",
+    "license": "CC0-1.0",
+    "licenseFile": "licenses/KayKit-CC0.txt"
+  },
+  "models/key.glb": {
+    "author": "KayKit / Kay Lousberg",
+    "source": "https://github.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0",
+    "download": "https://raw.githubusercontent.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0/b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/keyring.gltf.glb",
+    "license": "CC0-1.0",
+    "licenseFile": "licenses/KayKit-CC0.txt"
+  },
+  "models/banner.glb": {
+    "author": "KayKit / Kay Lousberg",
+    "source": "https://github.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0",
+    "download": "https://raw.githubusercontent.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0/b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/banner_patternA_red.gltf.glb",
+    "license": "CC0-1.0",
+    "licenseFile": "licenses/KayKit-CC0.txt"
+  },
+  "models/column.glb": {
+    "author": "KayKit / Kay Lousberg",
+    "source": "https://github.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0",
+    "download": "https://raw.githubusercontent.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0/b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/column.gltf.glb",
+    "license": "CC0-1.0",
+    "licenseFile": "licenses/KayKit-CC0.txt"
+  },
+  "models/candle.glb": {
+    "author": "KayKit / Kay Lousberg",
+    "source": "https://github.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0",
+    "download": "https://raw.githubusercontent.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0/b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/candle_triple.gltf.glb",
+    "license": "CC0-1.0",
+    "licenseFile": "licenses/KayKit-CC0.txt"
+  },
+  "models/chest.glb": {
+    "author": "KayKit / Kay Lousberg",
+    "source": "https://github.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0",
+    "download": "https://raw.githubusercontent.com/KayKit-Game-Assets/KayKit-Dungeon-Remastered-1.0/b0ca9bd96a8072ab36a3a5464f00ed1e06a16d07/addons/kaykit_dungeon_remastered/Assets/gltf/chest.glb",
+    "license": "CC0-1.0",
+    "licenseFile": "licenses/KayKit-CC0.txt"
+  },
+  "fonts/cinzel.ttf": {
+    "author": "Natanael Gama",
+    "source": "https://github.com/google/fonts/tree/main/ofl/cinzel",
+    "download": "https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/cinzel/Cinzel%5Bwght%5D.ttf",
+    "license": "OFL-1.1",
+    "licenseFile": "licenses/cinzel-OFL.txt"
+  },
+  "fonts/crimson-pro.ttf": {
+    "author": "Jacques Le Bailly and the Crimson Pro Project Authors",
+    "source": "https://github.com/google/fonts/tree/main/ofl/crimsonpro",
+    "download": "https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/crimsonpro/CrimsonPro%5Bwght%5D.ttf",
+    "license": "OFL-1.1",
+    "licenseFile": "licenses/crimson-pro-OFL.txt"
+  }
+}

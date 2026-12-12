@@ -1,5 +1,8 @@
 # Build Plan
 
+This was the original staged plan. The repository now contains the integrated
+static game. See the root README for setup and `CHANGELOG.md` for shipped work.
+
 For the agent who builds the game. Read `DESIGN.md`, `ASSETS.md` and `TECH.md`
 first. Everything must be free. Each phase ends with something runnable and
 verified by screenshots. Commit and push at the end of every phase.

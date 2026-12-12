@@ -1,0 +1,423 @@
+import './styles.css';
+import { choose, followLoop, getScene, loadProgress, memoryNotes, restart, retry, saveProgress, sceneOf, startProgress, totalEndings, type Progress } from './story';
+import { stages } from './scene-stage';
+import { loadLevel } from './levels';
+import { GameAudio } from './audio';
+import { choiceButton, element, renderBlock } from './ui';
+import type { World, WorldStatus } from './world';
+import type { DuelAction } from './combat';
+
+declare global { interface Window { __ready: boolean } }
+
+const game = element('game');
+const viewport = element('viewport');
+const sceneIndex = element('scene-index');
+const title = element('scene-title');
+const prose = element('scene-text');
+const stageQuote = element('stage-quote');
+const scroll = element('chapter-scroll');
+const readMore = element<HTMLButtonElement>('read-more');
+const choices = element('choices');
+const save = element('save-status');
+const back = element<HTMLButtonElement>('back');
+const interaction = element('interaction');
+const objective = element('objective');
+const actions = element('actions');
+const stageState = element('stage-state');
+const settings = element<HTMLDialogElement>('settings');
+const journal = element<HTMLDialogElement>('journal');
+const view = element<HTMLButtonElement>('view-toggle');
+const settingsView = element<HTMLButtonElement>('settings-view');
+const soundToggle = element<HTMLButtonElement>('sound-toggle');
+const qualityToggle = element<HTMLButtonElement>('quality-toggle');
+const audio = new GameAudio();
+
+const browserStorage = {
+  getItem: (key: string) => localStorage.getItem(key),
+  setItem: (key: string, value: string) => localStorage.setItem(key, value),
+  removeItem: (key: string) => localStorage.removeItem(key),
+};
+const preferencesKey = 'abdullaah-turn-based-game.preferences';
+interface Preferences { reading: boolean; sound: boolean; low: boolean }
+
+function readPreferences(): Preferences {
+  try {
+    const value = JSON.parse(browserStorage.getItem(preferencesKey) ?? '{}') as Partial<Preferences> | null;
+    return { reading: value?.reading === true, sound: value?.sound === true, low: value?.low === true };
+  } catch { return { reading: false, sound: false, low: false }; }
+}
+
+const preview = getScene(Number(new URLSearchParams(location.search).get('scene')));
+const preferences = readPreferences();
+let progress = preview ? startProgress(preview.id) : loadProgress(browserStorage);
+let world: World | undefined;
+let creatingWorld: Promise<void> | undefined;
+let worldAvailable = true;
+let worldStatus: WorldStatus = { mode: 'quiet', label: '' };
+let actionMode = '';
+let requiredDuelWon = false;
+let stagedChoice = '';
+
+function storePreferences(): void {
+  try { browserStorage.setItem(preferencesKey, JSON.stringify(preferences)); }
+  catch { /* Settings remain available for the current session. */ }
+}
+
+function reading(): boolean { return preferences.reading || !worldAvailable; }
+function paused(): boolean { return journal.open || settings.open; }
+
+function updateSettings(): void {
+  const label = reading() ? '3D adventure' : 'Story mode';
+  view.textContent = label;
+  settingsView.textContent = worldAvailable ? label : '3D unavailable';
+  settingsView.disabled = !worldAvailable;
+  soundToggle.textContent = preferences.sound ? 'On' : 'Off';
+  soundToggle.setAttribute('aria-pressed', String(preferences.sound));
+  qualityToggle.textContent = preferences.low ? 'Low' : 'Standard';
+  qualityToggle.disabled = !worldAvailable;
+  element('quality-hint').textContent = preferences.low ? 'Reduced resolution for slower devices.' : 'Uses your display’s pixel density up to 1.5×.';
+}
+
+function updateSave(): void {
+  if (preview) { save.textContent = 'Scene preview'; return; }
+  save.textContent = saveProgress(browserStorage, progress) ? 'Saved on this device' : 'Browser storage unavailable';
+}
+
+function go(next: Progress): void {
+  if (next === progress) return;
+  progress = next;
+  updateSave();
+  renderScene(true);
+}
+
+function blocked(): boolean {
+  return !reading() && Boolean(stages[sceneOf(progress).id].encounter?.required) && !requiredDuelWon;
+}
+
+function animateChoice(next: Progress, label: string, delay: number): void {
+  const current = progress;
+  stagedChoice = label;
+  renderChoices();
+  renderInteraction();
+  window.setTimeout(() => { if (progress === current) go(next); }, delay);
+}
+
+function select(index: number): void {
+  if (blocked() || stagedChoice || paused()) return;
+  const scene = sceneOf(progress);
+  const next = choose(progress, index);
+  if (next === progress) return;
+  if (scene.id === 9 && world && !reading()) {
+    const word = scene.choices[index].target === 19 ? 'fire' : 'ripples';
+    world.cast(word);
+    audio.play(word);
+    animateChoice(next, 'Casting…', 570);
+    return;
+  }
+  if (scene.id === 2 && index === 0 && world && !reading()) {
+    world.takeKeys();
+    audio.play('interact');
+    animateChoice(next, 'Picking up the keys…', 320);
+    return;
+  }
+  audio.play('choice');
+  go(next);
+}
+
+function renderChoices(): void {
+  const scene = sceneOf(progress);
+  const buttons = scene.choices.map(({ text }, index) => {
+    const button = choiceButton(text, () => select(index), index + 1);
+    button.disabled = blocked() || Boolean(stagedChoice);
+    return button;
+  });
+  choices.replaceChildren(...buttons);
+  if (blocked()) {
+    const note = document.createElement('p');
+    note.className = 'choice-hint';
+    note.textContent = 'Win the duel in the 3D world to continue.';
+    choices.prepend(note);
+  }
+  if (scene.ending) {
+    if (scene.loopTo !== null) choices.append(choiceButton('Wake in the cell again', () => go(followLoop(progress)), 1));
+    if (progress.path.length > 1) choices.append(choiceButton('Retry the last choice', () => go(retry(progress))));
+    choices.append(choiceButton('Start a new journey', () => go(restart(progress))));
+  }
+  back.hidden = scene.ending || progress.path.length === 1;
+}
+
+function actionButton(label: string, key: string | null, perform: () => void): HTMLButtonElement {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.className = 'utility';
+  button.textContent = label;
+  if (key) {
+    button.setAttribute('aria-keyshortcuts', key);
+    const shortcut = document.createElement('kbd');
+    shortcut.className = 'action-shortcut';
+    shortcut.textContent = key;
+    shortcut.setAttribute('aria-hidden', 'true');
+    button.append(shortcut);
+  }
+  button.addEventListener('click', perform);
+  return button;
+}
+
+function renderInteraction(): void {
+  const status = worldStatus;
+  const stage = stages[sceneOf(progress).id];
+  interaction.hidden = status.mode === 'quiet' && !stagedChoice && Boolean(world);
+  objective.textContent = stagedChoice ? stagedChoice
+    : !world ? 'Loading the 3D world…'
+    : status.label;
+  if (!stagedChoice && (status.mode === 'near' || status.mode === 'lost')) objective.textContent = '';
+  objective.hidden = !objective.textContent;
+  interaction.classList.toggle('danger', status.mode === 'duel' && status.danger);
+  stageState.replaceChildren();
+  if ('duel' in status) {
+    const health = document.createElement('span');
+    health.className = 'hearts';
+    const lost = 3 - status.duel.health;
+    health.textContent = '♥'.repeat(status.duel.health) + '♡'.repeat(lost);
+    health.setAttribute('aria-label', `${status.duel.health} of 3 hearts`);
+    const enemy = document.createElement('span');
+    enemy.className = 'enemy-health';
+    enemy.textContent = `Opponent: ${status.duel.enemyHealth}`;
+    stageState.append(health, enemy);
+  }
+  if (stage.fatal) stageState.textContent = '';
+  const mode = stagedChoice ? 'staged' : `${status.mode}:${status.mode === 'near' ? status.label : ''}`;
+  if (mode === actionMode) return;
+  actionMode = mode;
+  actions.replaceChildren();
+  if (stagedChoice) return;
+  if (status.mode === 'away') {
+    actions.append(actionButton('Walk to the marker', 'E', () => world?.interact()));
+  } else if (status.mode === 'near' || status.mode === 'lost') {
+    actions.append(actionButton(status.mode === 'lost' ? 'Retry duel' : status.label, 'E', () => world?.interact()));
+  }
+  if (sceneOf(progress).id === 2 && progress.memories.includes(9) && (status.mode === 'away' || status.mode === 'near' || status.mode === 'interacted')) {
+    actions.append(actionButton('Ripples!', null, () => {
+      if (stagedChoice || !world?.pullKeys()) return;
+      audio.play('ripples');
+      animateChoice(choose(progress, 0), 'Casting…', 540);
+    }));
+  }
+  if (status.mode === 'duel') {
+    actions.append(
+      actionButton('Strike', 'J', () => world?.duelAction('strike')),
+      actionButton('Parry', 'K', () => world?.duelAction('parry')),
+      actionButton('Dodge', 'L', () => world?.duelAction('dodge')),
+    );
+  }
+}
+
+function acceptWorldStatus(status: WorldStatus): void {
+  worldStatus = status;
+  if (status.mode === 'won' && !requiredDuelWon) {
+    requiredDuelWon = true;
+    if (stages[sceneOf(progress).id].encounter?.required) renderChoices();
+  }
+  renderInteraction();
+}
+
+function worldFailed(): void {
+  worldAvailable = false;
+  world?.dispose();
+  world = undefined;
+  applyView();
+  window.__ready = true;
+  save.textContent = 'Story mode · 3D unavailable on this device';
+}
+
+function enterWorld(): void {
+  if (!world || reading()) return;
+  const id = sceneOf(progress).id;
+  const begun = progress;
+  window.__ready = false;
+  void world.enter(id, stages[id]).then(() => {
+    if (begun === progress) window.__ready = true;
+  }).catch(() => { if (begun === progress) worldFailed(); });
+}
+
+function renderProse(): void {
+  const scene = sceneOf(progress);
+  const endingQuote = !reading() && stages[scene.id].fatal ? scene.blocks.find((block) => block.attribution) : undefined;
+  prose.replaceChildren(...scene.blocks.filter((block) => block !== endingQuote).map(renderBlock));
+  stageQuote.hidden = endingQuote === undefined;
+  stageQuote.replaceChildren(...(endingQuote ? [renderBlock(endingQuote)] : []));
+}
+
+function applyView(): void {
+  const showWorld = !reading();
+  game.classList.toggle('reading', !showWorld);
+  renderProse();
+  updateSettings();
+  renderChoices();
+  if (!showWorld) {
+    world?.setVisible(false);
+    window.__ready = true;
+    return;
+  }
+  if (world) {
+    world.setVisible(true);
+    world.setPaused(paused());
+    const id = sceneOf(progress).id;
+    if (displayedStage !== id) { displayedStage = id; enterWorld(); }
+    return;
+  }
+  if (creatingWorld) return;
+  window.__ready = false;
+  renderInteraction();
+  creatingWorld = import('./world').then(({ World }) => World.create(viewport, {
+    status: acceptWorldStatus, sound: (event) => audio.play(event), unavailable: worldFailed,
+  })).then((created) => {
+    world = created;
+    world.setQuality(preferences.low);
+    applyView();
+  }).catch(worldFailed).finally(() => { creatingWorld = undefined; });
+}
+
+let displayedStage = 0;
+function renderScene(focus: boolean): void {
+  const scene = sceneOf(progress);
+  const stage = stages[scene.id];
+  requiredDuelWon = false;
+  stagedChoice = '';
+  worldStatus = { mode: 'quiet', label: '' };
+  displayedStage = 0;
+  world?.clearInput();
+  sceneIndex.textContent = scene.ending ? `The End · Scene ${scene.id}` : `Scene ${String(scene.id).padStart(2, '0')}`;
+  game.classList.toggle('fatal', Boolean(stage.fatal));
+  title.textContent = scene.title;
+  element('location').textContent = stage.location ?? loadLevel(stage.level).name;
+  element('journal-count').textContent = String(progress.endings.length);
+  applyView();
+  scroll.scrollTop = 0;
+  if (focus) title.focus({ preventScroll: true });
+}
+
+function openJournal(): void {
+  const content = element('journal-content');
+  const label = document.createElement('p');
+  label.textContent = `${progress.endings.length} of ${totalEndings} endings discovered`;
+  content.replaceChildren(label);
+  if (progress.endings.length > 0) {
+    const entries = document.createElement('ul');
+    for (const id of progress.endings) {
+      const entry = document.createElement('li');
+      entry.textContent = getScene(id)!.title;
+      entries.append(entry);
+    }
+    content.append(entries);
+  }
+  if (progress.loops) {
+    const loops = document.createElement('p');
+    loops.textContent = `Returns to the cell through the loop: ${progress.loops}`;
+    content.append(loops);
+  }
+  if (progress.memories.length) {
+    const heading = document.createElement('h3');
+    heading.textContent = 'Memory fragments';
+    const memories = document.createElement('ul');
+    for (const id of progress.memories) {
+      const entry = document.createElement('li');
+      entry.textContent = memoryNotes[id];
+      memories.append(entry);
+    }
+    content.append(heading, memories);
+  }
+  journal.showModal();
+  world?.setPaused(true);
+}
+
+function toggleView(): void {
+  preferences.reading = !preferences.reading;
+  storePreferences();
+  if (!reading() && settings.open) settings.close();
+  applyView();
+}
+
+back.addEventListener('click', () => go(retry(progress)));
+view.addEventListener('click', toggleView);
+settingsView.addEventListener('click', toggleView);
+element('journal-open').addEventListener('click', openJournal);
+element('settings-open').addEventListener('click', () => { settings.showModal(); world?.setPaused(true); });
+element('restart').addEventListener('click', () => { settings.close(); go(restart(progress)); });
+soundToggle.addEventListener('click', () => {
+  preferences.sound = !preferences.sound;
+  storePreferences();
+  updateSettings();
+  audio.setEnabled(preferences.sound);
+  audio.play('interact');
+});
+qualityToggle.addEventListener('click', () => {
+  preferences.low = !preferences.low;
+  storePreferences();
+  updateSettings();
+  world?.setQuality(preferences.low);
+});
+for (const dialog of [settings, journal]) {
+  dialog.querySelector('.close-dialog')?.addEventListener('click', () => dialog.close());
+  dialog.addEventListener('close', () => world?.setPaused(paused()));
+}
+
+function enableSavedAudio(): void {
+  audio.setEnabled(preferences.sound);
+  document.removeEventListener('pointerdown', enableSavedAudio);
+  document.removeEventListener('keydown', enableSavedAudio);
+}
+document.addEventListener('pointerdown', enableSavedAudio);
+document.addEventListener('keydown', enableSavedAudio);
+
+const keyActions: Record<string, DuelAction> = { KeyJ: 'strike', KeyK: 'parry', KeyL: 'dodge' };
+document.addEventListener('keydown', (event) => {
+  if (paused() || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (event.target === scroll && event.code.startsWith('Arrow')) return;
+  if (world?.input(event.code, true)) { event.preventDefault(); return; }
+  if (event.repeat) return;
+  if (event.code === 'KeyE') world?.interact();
+  const attack = keyActions[event.code];
+  if (attack) world?.duelAction(attack);
+  if (/^[1-3]$/.test(event.key)) {
+    const scene = sceneOf(progress);
+    if (event.key === '1' && scene.loopTo !== null) go(followLoop(progress));
+    else select(Number(event.key) - 1);
+  }
+});
+document.addEventListener('keyup', (event) => world?.input(event.code, false));
+window.addEventListener('blur', () => world?.clearInput());
+document.addEventListener('visibilitychange', () => { if (document.hidden) world?.clearInput(); });
+
+function indicateOverflow(): void {
+  const more = scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight > 14;
+  if (!more && !readMore.hidden && document.activeElement === readMore) scroll.focus({ preventScroll: true });
+  readMore.hidden = !more;
+}
+
+const readingSize = new ResizeObserver(indicateOverflow);
+readingSize.observe(scroll);
+readingSize.observe(prose);
+scroll.addEventListener('scroll', indicateOverflow, { passive: true });
+readMore.addEventListener('click', () => scroll.scrollBy({ top: scroll.clientHeight * .75 }));
+
+for (const button of document.querySelectorAll<HTMLButtonElement>('[data-move]')) {
+  const code = button.dataset.move!;
+  button.addEventListener('pointerdown', (event) => {
+    if (event.button !== 0) return;
+    button.setPointerCapture(event.pointerId);
+    world?.input(code, true);
+  });
+  for (const event of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+    button.addEventListener(event, () => world?.input(code, false));
+  }
+  button.addEventListener('keydown', (event) => { if (event.code === 'Space' || event.code === 'Enter') world?.input(code, true); });
+  button.addEventListener('keyup', (event) => { if (event.code === 'Space' || event.code === 'Enter') world?.input(code, false); });
+  button.addEventListener('blur', () => world?.input(code, false));
+}
+
+const credits = element('credits');
+credits.innerHTML = '<p>Story and original game by Abdullaah.</p><p>Character and dungeon models by <a href="https://kaylousberg.com/">Kay Lousberg</a> (CC0). Cinzel and Crimson Pro are distributed under the SIL Open Font License. Level layouts, additional props and audio were built for this game.</p>';
+
+updateSave();
+renderScene(false);

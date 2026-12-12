@@ -1,5 +1,9 @@
 # Game Design
 
+The shipped game uses a locked-angle three.js world, keyboard and touch, timed
+duels at selected story beats, and button-based magic. See the root README for
+controls and the current build.
+
 ## Recommendation
 
 Build a **3D low-poly, locked-angle third-person action-adventure** in three.js.

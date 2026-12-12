@@ -1,0 +1,64 @@
+import { readdirSync, existsSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import licenses from '../assets/LICENSES.json';
+import { act, advanceDuel, beginDuel, isTelegraphing } from '../src/combat';
+import { canOccupy, levelIds, loadLevel, pieces, type Point } from '../src/levels';
+import { stages } from '../src/scene-stage';
+import { scenes } from '../src/story';
+
+describe('level layouts', () => {
+  it('places every scene and gives every level a reachable focus and exit', () => {
+    expect(Object.keys(stages).map(Number)).toEqual(scenes.map(({ id }) => id));
+    for (const id of levelIds) {
+      const level = loadLevel(id);
+      expect(level.tiles.every(({ piece }) => pieces.includes(piece))).toBe(true);
+      expect(level.tiles.filter(({ piece }) => piece === '@')).toHaveLength(1);
+      expect(level.tiles.filter(({ piece }) => piece === '!')).toHaveLength(1);
+      const open = [level.spawn];
+      const visited = new Set<string>();
+      const key = ({ x, z }: Point) => `${x}:${z}`;
+      while (open.length) {
+        const point = open.pop()!;
+        if (visited.has(key(point)) || !canOccupy(level, point)) continue;
+        visited.add(key(point));
+        open.push({ x: point.x + 2, z: point.z }, { x: point.x - 2, z: point.z },
+          { x: point.x, z: point.z + 2 }, { x: point.x, z: point.z - 2 });
+      }
+      expect(visited.has(key(level.focus)), `${id} focus`).toBe(true);
+      expect(level.tiles.some((tile) => tile.piece === 'a' && visited.has(key(tile))
+        || tile.piece === '.' && visited.has(key(tile)) && (tile.row === 0 || tile.col === 0)), `${id} exit`).toBe(true);
+    }
+  });
+});
+
+describe('duels', () => {
+  it('telegraphs, parries in the timing window and gives a heavy follow-up', () => {
+    const duel = beginDuel(0);
+    expect(isTelegraphing(duel, 1.25)).toBe(true);
+    const parry = act(duel, 'parry', 1.62, 1.5);
+    const deflect = advanceDuel(parry, 1.75, 1.5);
+    expect(deflect.feedback).toBe('deflect');
+    expect(act(deflect, 'strike', 1.76, 1.5).enemyHealth).toBe(2);
+    expect(advanceDuel(act(duel, 'parry', 1.2, 1.5), 1.75, 1.5).health).toBe(2);
+  });
+
+  it('checks range, dodge, cooldown and the third hit', () => {
+    const duel = beginDuel(0);
+    expect(act(duel, 'strike', .1, 3).feedback).toBe('miss');
+    expect(advanceDuel(act(duel, 'dodge', 1.54, 1.5), 1.75, 1.5).health).toBe(3);
+    const hit = act(duel, 'strike', .1, 1.5);
+    expect(act(hit, 'strike', .2, 1.5)).toBe(hit);
+    const combo = act(act(hit, 'strike', .45, 1.5), 'strike', .81, 1.5);
+    expect(combo.enemyHealth).toBe(1);
+  });
+});
+
+it('records a permitted license for every bundled asset', () => {
+  const files = readdirSync('public', { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile())
+    .map((entry) => `${entry.parentPath.replaceAll('\\', '/').replace(/^public\//, '')}/${entry.name}`).sort();
+  expect(Object.keys(licenses).sort()).toEqual(files);
+  for (const asset of Object.values(licenses)) {
+    expect(['CC0-1.0', 'CC-BY-4.0', 'OFL-1.1']).toContain(asset.license);
+    expect(existsSync(asset.licenseFile)).toBe(true);
+  }
+});

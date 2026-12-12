@@ -1,0 +1,46 @@
+{
+  "cell": {
+    "name": "The cell block", "theme": "dungeon",
+    "map": ["##gt#a###", "#b.....t#", "#....!...", "#a......#", "#d..@...#", "#.......#", "#########"]
+  },
+  "corridors": {
+    "name": "Forked corridors", "theme": "dungeon",
+    "map": ["##a###a##", "#t..#..b#", "#...#.!t#", "a...a...a", "#..b....#", "#...@...#", "#########"]
+  },
+  "library": {
+    "name": "The library", "theme": "library",
+    "map": ["##g##a###", "#ss..ss.#", "#t..!.s.#", "#s..u...a", "#s...u.c#", "#...@...#", "#########"]
+  },
+  "yard": {
+    "name": "The training yard", "theme": "yard",
+    "map": ["#^#a###^#", "#t..c...#", "#.....t.#", "a...!...a", "#r.....b#", "#...@...#", "#########"]
+  },
+  "school": {
+    "name": "The Grammarians’ school", "theme": "school",
+    "map": ["#g##g##g#", "#s..!..s#", "#t..r..t#", "a.u...u.a", "#.u...u.#", "#...@...#", "#########"]
+  },
+  "castle": {
+    "name": "The castle", "theme": "castle",
+    "map": ["#f##a##f#", "#t.....t#", "#..c.c..#", "a...!...a", "#..c.c..#", "#...@...#", "#########"]
+  },
+  "wilds": {
+    "name": "The castle outskirts", "theme": "wilds",
+    "map": ["^^.a.^^^^", "^..r...^^", "^.....!.^", "..r.....^", "^....r..^", "^...@....", "^^^^.^^^^"]
+  },
+  "village": {
+    "name": "The village", "theme": "village",
+    "map": ["^^H...H^^", "^...t...^", "^H.....H^", "....w!...", "^H.....u^", "^...@...^", "^^^^.^^^^"]
+  },
+  "battlefield": {
+    "name": "The battlefields", "theme": "battlefield",
+    "map": ["^^^a^^^^^", "^g..g..r^", "^..g.!g.^", "a.......a", "^..r..g.^", "^...@...^", "^^^^.^^^^"]
+  },
+  "keep": {
+    "name": "The Black Keep", "theme": "keep",
+    "map": ["#c##a##c#", "#t...v.t#", "#c.....c#", "a...!...a", "#c.....c#", "#...@...#", "#########"]
+  },
+  "enemy-castle": {
+    "name": "The enemy castle", "theme": "enemy",
+    "map": ["#f##a##f#", "#t..u..t#", "#..c.c..#", "a...!...a", "#b.....b#", "#...@...#", "#########"]
+  }
+}
