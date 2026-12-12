@@ -1,0 +1,28 @@
+S21 Op1: Push open the one with left
+S22 Op2: Surrender yourself
+
+S11:
+You walk into the way of the crazy man, the
+left archway. As soon as you step through the
+archway, everything changes. Instead of dark walls
+with posters that [unclear] from, you are now in
+a massive library. Massive bookshelves stretch containing
+a huge [unclear]. Some look to be thousands of pages.
+You hear footsteps and gravel and [unclear] wheels.
+All of a sudden the footsteps stop, as if
+he’s listening for something. All of a sudden [unclear]
+slowly coming closer and closer.
+
+S23 Op1: Toggle a [unclear]device on him
+S24 Op2: Run slink away quickly,
+
+S12:
+You boldly step forward to the right, to face
+the unknown. After walking in complete darkness
+for a little while you see a glow. Suddenly,
+illuminating a dead end. There is a skeleton
+on the floor, in front of a table with
+old, worn utensils, and on the cell wall
+And you don’t believe you see people there.
+Additionally, there is a [illegible], a journal, flipped
+open, with writing on the page.

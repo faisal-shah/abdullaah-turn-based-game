@@ -1,0 +1,30 @@
+His name is The Warden, a wicked ruler who hones
+his magic power by practicing on innocents.
+Will you join our noble cause?
+
+S13 Op1: Say, "Can I help?"
+S14 Op2: Say, "Sounds too dangerous,"
+
+S7:
+You strike his palms rapidly, as fast and as
+forcefully as you can, you want to [unclear] thy will.
+Eventually you run out of energy and fall down
+on your hands and knees, panting, [unclear]
+heavily, "Excellent", the man says "You aren't the
+strong [unclear] can we [unclear] into a mighty [unclear],"
+He hoists you up by the arm, walks out of
+your cell, and orders you to follow him. You
+walk out of the cell, the walls are made
+of dull brick, with torches lining them, lighting
+your surroundings. There is a strong [unclear] odor
+in the air which you can't quite make out.
+You hurry along to follow the man thru the
+corridors of this labyrinth. After a while seems
+like an eternity, You arrive in front of
+a door that looks as though no one has
+cared for it in the past couple of months,
+filthy, discolored, crusted on the hinges. The [unclear]
+man opens the door, and you are blinded
+by the sudden rush of sunlight. When you
+regain visibility and senses, you turn the
+door leads to a vast open, roofless
