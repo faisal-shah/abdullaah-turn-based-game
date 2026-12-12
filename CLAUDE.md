@@ -15,6 +15,9 @@ Rules:
   hosting, and no account creation, login or email address to download anything. If
   a task seems to need money or an account, drop that asset and choose another, or
   stop and tell the user.
+- Gap assets (siege crossbow, vat of souls, summoning circle, ghosts) are built in
+  house with three.js code and headless Blender (`/snap/bin/blender`). See
+  "Built in-house" in `docs/ASSETS.md`. Keep generator scripts in `tools/`.
 - The story markdown is canonical. Generate game data from it. Never hand-edit
   `story.json`.
 - The story belongs to Abdullaah. Do not rewrite scenes, branches or endings.
