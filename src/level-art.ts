@@ -159,7 +159,11 @@ export class LevelArt {
       this.waystone(7.22, 3.06);
       this.shape(box, 7.16, .82, 3.25, .35, .08, .16, 0x8c4138, .24);
     }
-    if (sceneId === 48) this.campfire(level.focus.x - 1.04, level.focus.z + .48);
+    if (sceneId === 48) {
+      this.campfire(level.focus.x - 1.04, level.focus.z + .48);
+      this.torch(-1.03, .85, -4.95, false);
+      this.torch(-3.17, .85, -6.21, false);
+    }
     if (sceneId === 2) {
       this.key = propModel('key').clone();
       this.key.position.set(level.focus.x, .15, level.focus.z);

@@ -201,6 +201,20 @@ test('follows the direction arrow to an off-screen map on a narrow screen', asyn
   await expect(page.locator('#actions').getByRole('button', { name: 'Check the map', exact: true })).toBeVisible();
 });
 
+test('talks to No-name and follows the lantern trail to the keep', async ({ page }) => {
+  await open(page, '?scene=48');
+  const actions = page.locator('#actions');
+  await actions.getByRole('button', { name: 'Walk to No-name', exact: true }).click();
+  await actions.getByRole('button', { name: 'Speak to No-name', exact: true }).click();
+  await expect(page.locator('#objective')).toContainText('No-name points out the lantern trail');
+  await actions.getByRole('button', { name: 'Walk to lantern trail', exact: true }).click();
+  const takeTrail = actions.getByRole('button', { name: 'Take lantern trail', exact: true });
+  await expect(takeTrail).toBeVisible();
+  await expect(page.locator('#scene-index')).toHaveText('Scene 48');
+  await takeTrail.click();
+  await expect(page.getByRole('heading', { name: 'The Warden falls', exact: true })).toBeVisible();
+});
+
 test('greets the villager to finish the homecoming', async ({ page }) => {
   await open(page, '?scene=37');
   await expect(page.locator('#scene-index')).toHaveText('Scene 37');

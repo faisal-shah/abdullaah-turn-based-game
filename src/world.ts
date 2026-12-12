@@ -992,12 +992,13 @@ export class World {
         : mechanismNear ? 'Set the weight down' : 'Walk to the plate'
         : undefined;
       const inspection = !this.interacted && encounter?.kind === 'interact'
-        ? this.encounterDistance() <= encounterRange ? encounter.label : 'Walk to the map'
+        ? this.encounterDistance() <= encounterRange ? encounter.label : encounter.approachLabel ?? 'Walk to the marker'
         : undefined;
       const result = this.interacted && encounter?.kind === 'interact' ? encounter.result : undefined;
+      const guidance = this.stage.exits.length === 1 ? this.stage.exits[0].label : 'Choose a passage';
       const label = this.counterweightMoving ? (this.counterweightPhase === 'lifting' ? 'Lifting the runestone…' : 'Opening the left gate…')
         : this.counterweightPhase === 'carried' ? 'Carry the runestone to the plate'
-        : locked !== undefined ? 'The left gate is locked' : nearest?.label ?? result ?? 'Choose a passage';
+        : locked !== undefined ? 'The left gate is locked' : nearest?.label ?? result ?? guidance;
       status = { mode: 'exits', label, exits: this.stage.exits, nearest, lockedChoice: locked, mechanism, inspection, busy: this.counterweightMoving };
     } else if (encounter && encounter.kind !== 'spell') {
       status = this.interacted ? { mode: 'interacted', label: encounter.kind === 'interact' ? encounter.result : '' }

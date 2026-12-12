@@ -3,7 +3,7 @@ import type { EnemyAttack } from './combat';
 
 export type Character = 'player' | 'mage' | 'guard' | 'hooded' | 'skeleton';
 type Encounter =
-  | { kind: 'interact'; label: string; result: string; point?: Point }
+  | { kind: 'interact'; label: string; result: string; point?: Point; approachLabel?: string }
   | { kind: 'duel'; label: string; required: boolean; attacks?: readonly EnemyAttack[] }
   | { kind: 'spell'; label: string }
   | { kind: 'choice'; label: string; choice: number; point?: Point };
@@ -56,7 +56,6 @@ export const adventureChoices: Readonly<Partial<Record<number, readonly string[]
   12: ['Read the book', 'Follow Imral'],
   21: ['Pocket the map', 'Leave the map behind'],
   25: ['Head for the village', 'Steal a guard’s uniform'],
-  48: ['Head for the Black Keep'],
 };
 
 export const stages: Record<number, SceneStage> = {
@@ -109,7 +108,10 @@ export const stages: Record<number, SceneStage> = {
   34: { level: 'school', fatal: true },
   35: {
     level: 'wilds',
-    encounter: mage('Check the map', 'The map bears the name “No-name.”'),
+    encounter: {
+      kind: 'interact', label: 'Check the map', approachLabel: 'Walk to the map',
+      result: 'The map bears the name “No-name.”',
+    },
     exits: [
       { label: 'Village road', point: { x: -2, z: -4.1 }, threshold: { x: -2, z: -6.4 }, choice: 0 },
       { label: 'Traveler’s trail', point: { x: 6.15, z: 4 }, threshold: { x: 8.4, z: 4 }, choice: 1 },
@@ -133,6 +135,10 @@ export const stages: Record<number, SceneStage> = {
   47: { level: 'keep', character: 'mage', effect: 'summon' },
   48: {
     level: 'wilds', location: 'The road to the Black Keep', character: 'hooded',
-    encounter: mage('Speak to No-name', 'No-name points toward the Black Keep.'),
+    encounter: {
+      kind: 'interact', label: 'Speak to No-name', approachLabel: 'Walk to No-name',
+      result: 'No-name points out the lantern trail to the Black Keep.',
+    },
+    exits: [{ label: 'Lantern trail', point: { x: -2, z: -4.1 }, threshold: { x: -2, z: -6.4 }, choice: 0 }],
   },
 };
