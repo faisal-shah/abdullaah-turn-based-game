@@ -225,6 +225,10 @@ export class LevelArt {
       if (seed > .4 && piece === '.') this.shape(rock, x + .51, .05, z + .63, .23, .09, .15, varied, seed * 5);
     } else this.model('floor', x, 0, z, 1, 1, 1, Math.floor(seed * 4) * Math.PI / 2, varied);
 
+    if (level.theme === 'school' && piece === 'a') {
+      this.buildGateFrame(tile, true);
+      return;
+    }
     if (piece === '#' || piece === 'a' || (piece === 'g' && row === 0) || (piece === 't' && row === 0) || piece === 'f' || (piece === 'c' && row === 0)) {
       const side = (col === 0 || col === level.width / tileSize - 1) && row > 0 && row < level.depth / tileSize - 1;
       const angle = side ? Math.PI / 2 : 0;
@@ -625,14 +629,18 @@ export class LevelArt {
     this.shape(box, x + .075, .33, z + .15, .10, .055, .53, 0x9a917c, angle + .12);
   }
 
-  private buildGateFrame({ x, z }: Point): void {
+  private buildGateFrame({ x, z }: Point, sideWall = false): void {
+    const masonry = (offset: number, height: number, inset: number, width: number, size: number, depth: number, color: number) => {
+      if (sideWall) this.shape(box, x + inset, height, z + offset, depth, size, width, color);
+      else this.shape(box, x + offset, height, z + inset, width, size, depth, color);
+    };
     for (const side of [-1, 1]) {
-      this.shape(box, x + side * .80, 1.20, z, .36, 2.38, .66, 0x627571);
-      this.shape(box, x + side * .80, .16, z + .015, .46, .28, .75, 0x4b5c5a);
-      this.shape(box, x + side * .80, 1.93, z + .02, .42, .25, .73, 0x4b5c5a);
+      masonry(side * .80, 1.20, 0, .36, 2.38, .66, 0x627571);
+      masonry(side * .80, .16, .015, .46, .28, .75, 0x4b5c5a);
+      masonry(side * .80, 1.93, .02, .42, .25, .73, 0x4b5c5a);
     }
-    this.shape(box, x, 2.40, z, 1.98, .35, .69, 0x6c7c78);
-    this.shape(box, x, 2.62, z, 2, .12, .77, 0x4b5c5a);
+    masonry(0, 2.40, 0, 1.98, .35, .69, 0x6c7c78);
+    masonry(0, 2.62, 0, 2, .12, .77, 0x4b5c5a);
   }
 
   private buildGate(opening: Point): Gate {

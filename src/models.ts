@@ -49,6 +49,37 @@ function contactShadow(): THREE.CanvasTexture {
   return shadowTexture = new THREE.CanvasTexture(canvas);
 }
 
+function travelerCloth(original: THREE.Texture): THREE.CanvasTexture | undefined {
+  const image = original.image as HTMLImageElement | ImageBitmap | undefined;
+  if (!image?.width || !image.height) return undefined;
+  const canvas = document.createElement('canvas');
+  canvas.width = image.width;
+  canvas.height = image.height;
+  const context = canvas.getContext('2d');
+  if (!context) return undefined;
+  context.drawImage(image, 0, 0);
+  const pixels = context.getImageData(0, 0, canvas.width, canvas.height);
+  for (let index = 0; index < pixels.data.length; index += 4) {
+    const red = pixels.data[index];
+    const green = pixels.data[index + 1];
+    const blue = pixels.data[index + 2];
+    const cloth = THREE.MathUtils.smoothstep(Math.min(green - red, green - blue + 12), 13, 37);
+    pixels.data[index] = THREE.MathUtils.lerp(red, green * 1.12 + red * .24, cloth);
+    pixels.data[index + 1] = THREE.MathUtils.lerp(green, green * .49 + red * .12, cloth);
+    pixels.data[index + 2] = THREE.MathUtils.lerp(blue, blue * .76 + red * .13, cloth);
+  }
+  context.putImageData(pixels, 0, 0);
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = original.colorSpace;
+  texture.flipY = original.flipY;
+  texture.magFilter = original.magFilter;
+  texture.minFilter = original.minFilter;
+  texture.wrapS = original.wrapS;
+  texture.wrapT = original.wrapT;
+  texture.generateMipmaps = original.generateMipmaps;
+  return texture;
+}
+
 export class Actor {
   readonly object = new THREE.Group();
   private readonly mixer: THREE.AnimationMixer;
@@ -137,6 +168,27 @@ export class Actor {
       const blade = this.figure.getObjectByName(name);
       if (blade) blade.visible = visible;
     }
+  }
+
+  dressTraveler(): void {
+    const cloth = new Map<THREE.Texture, THREE.CanvasTexture | undefined>();
+    this.figure.traverse((part) => {
+      if (!(part instanceof THREE.Mesh) || !(part.material instanceof THREE.MeshStandardMaterial)) return;
+      const original = part.material.map;
+      if (!original) return;
+      if (!cloth.has(original)) {
+        const texture = travelerCloth(original);
+        cloth.set(original, texture);
+        if (texture) this.additions.push(texture);
+      }
+      const texture = cloth.get(original);
+      if (!texture) return;
+      const material = part.material.clone();
+      material.map = texture;
+      part.material = material;
+      this.additions.push(material);
+    });
+    this.showBlades(false);
   }
 
   style(kind: 'ghost' | 'demon' | 'warden'): void {

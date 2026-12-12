@@ -82,6 +82,11 @@ interface ImralArrival {
   latchHeard?: boolean;
 }
 
+interface GuardApproach {
+  route: Point[];
+  footstep: number;
+}
+
 type CounterweightPhase = 'rest' | 'lifting' | 'carried' | 'lowering' | 'seated' | 'open';
 
 export class World {
@@ -110,6 +115,7 @@ export class World {
   private stage?: SceneStage;
   private opponent?: Actor;
   private companion?: Actor;
+  private guardApproach?: GuardApproach;
   private duel?: Duel;
   private interacted = false;
   private stageId = 0;
@@ -191,6 +197,7 @@ export class World {
     this.stageId = sceneId;
     this.interacted = false;
     this.arrival = undefined;
+    this.guardApproach = undefined;
     this.keyInHand = false;
     this.gateUnlocked = this.leftCell = false;
     this.passedThroughExit = false;
@@ -247,10 +254,27 @@ export class World {
     if (sceneId === 36) opponent.style('demon');
     if (sceneId === 42 || sceneId === 46) opponent.style('warden');
     if (sceneId === 42) opponent.poseFallen();
-    if (sceneId === 48) opponent.showBlades(false);
+    if (sceneId === 48) opponent.dressTraveler();
     this.opponent = opponent;
     this.scene.add(opponent.object);
-    if (sceneId === 37) {
+    if (sceneId === 19) {
+      const instructor = await Actor.create('mage');
+      if (change !== this.change) { instructor.dispose(); return; }
+      instructor.object.position.set(focus.x, 0, focus.z);
+      instructor.object.rotation.y = opponent.object.rotation.y;
+      this.companion = instructor;
+      this.scene.add(instructor.object);
+      const post = { x: 3.2, z: -2.1 };
+      const door = this.level.tiles.find((tile) => tile.piece === 'a' && tile.x > 0);
+      const route = door && pathTo(this.level, door, post);
+      if (door && route && !this.reduced.matches) {
+        opponent.object.position.set(door.x + .44, 0, door.z);
+        this.guardApproach = { route: [door, ...route, post], footstep: this.time + .22 };
+        this.events.sound('school-alarm');
+      } else {
+        opponent.object.position.set(post.x, 0, post.z);
+      }
+    } else if (sceneId === 37) {
       opponent.showBlades(false);
       const child = await Actor.create('player');
       if (change !== this.change) { child.dispose(); return; }
@@ -769,6 +793,36 @@ export class World {
     }
   }
 
+  private updateGuardApproach(delta: number): void {
+    const guard = this.opponent;
+    const approach = this.guardApproach;
+    if (!guard || !approach) return;
+    const p = guard.object.position;
+    const waypoint = approach.route[0];
+    if (!waypoint) {
+      const player = this.player.object.position;
+      guard.object.rotation.y = Math.atan2(player.x - p.x, player.z - p.z);
+      guard.animate('idle');
+      this.guardApproach = undefined;
+      return;
+    }
+    const distanceLeft = distance(p, waypoint);
+    if (distanceLeft <= 2.65 * delta) {
+      p.set(waypoint.x, 0, waypoint.z);
+      approach.route.shift();
+    } else {
+      const fraction = 2.65 * delta / distanceLeft;
+      guard.object.rotation.y = Math.atan2(waypoint.x - p.x, waypoint.z - p.z);
+      p.x += (waypoint.x - p.x) * fraction;
+      p.z += (waypoint.z - p.z) * fraction;
+    }
+    guard.animate('walk');
+    if (this.time >= approach.footstep) {
+      this.events.sound('stone-step');
+      approach.footstep = this.time + .38;
+    }
+  }
+
   duelAction(action: DuelAction): void {
     if (!this.duel || !this.opponent || this.paused || !this.shown) return;
     const previous = this.duel;
@@ -972,6 +1026,7 @@ export class World {
     for (let i = 0; i < steps; i++) {
       this.time += step;
       this.updateArrival();
+      this.updateGuardApproach(step);
       this.updatePlayer(step);
       this.updateDuel(step);
       this.player.update(step);

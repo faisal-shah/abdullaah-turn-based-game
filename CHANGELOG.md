@@ -25,6 +25,8 @@
   original phrasing available through Read story.
 - Animated Combustion and Ripples from the player's hand to the practice
   crate, with separate casting and impact sounds.
+- Gave No-name a rust-colored cloak and staged the school alarm so a guard
+  walks into the room while the instructor stays by the scorched crate.
 - Added deeper mountain scenery, layered skies and a wider outdoor camera.
 - Added clickable world markers and removed overlapping equipment from
   character models.
