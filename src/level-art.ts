@@ -3,6 +3,7 @@ import type { Level, Point, Theme, Tile } from './levels';
 import { tileSize } from './levels';
 import { propModel, type Prop } from './models';
 import type { SceneStage } from './scene-stage';
+import { landscape } from './landscape';
 
 const wood = 0x745339;
 const iron = 0x465054;
@@ -26,6 +27,7 @@ const box = new THREE.BoxGeometry();
 const rock = new THREE.DodecahedronGeometry(1, 0);
 const cone = new THREE.ConeGeometry(1, 1, 6);
 const cylinder = new THREE.CylinderGeometry(1, 1, 1, 9);
+const wheel = new THREE.TorusGeometry(.29, .068, 6, 12).rotateY(Math.PI / 2);
 const simple = new THREE.MeshLambertMaterial();
 const axis = new THREE.Vector3(0, 1, 0);
 
@@ -34,6 +36,23 @@ function matrix(x: number, y: number, z: number, sx: number, sy: number, sz: num
 }
 
 interface Torch { flame: THREE.Mesh; light?: THREE.PointLight; seed: number }
+let glowTexture: THREE.CanvasTexture | undefined;
+
+function firelightTexture(): THREE.CanvasTexture {
+  if (glowTexture) return glowTexture;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 64;
+  const drawing = canvas.getContext('2d')!;
+  const gradient = drawing.createRadialGradient(32, 32, 2, 32, 32, 31);
+  gradient.addColorStop(0, 'rgba(255,223,150,.72)');
+  gradient.addColorStop(.28, 'rgba(255,169,74,.28)');
+  gradient.addColorStop(1, 'rgba(255,131,44,0)');
+  drawing.fillStyle = gradient;
+  drawing.fillRect(0, 0, 64, 64);
+  glowTexture = new THREE.CanvasTexture(canvas);
+  glowTexture.colorSpace = THREE.SRGBColorSpace;
+  return glowTexture;
+}
 
 export class LevelArt {
   readonly object = new THREE.Group();
@@ -60,12 +79,20 @@ export class LevelArt {
     this.magicBase = new THREE.Vector3(level.focus.x + 1.12, .07, level.focus.z + .45);
     this.background = new THREE.Color(style.background);
     this.light = new THREE.Color(style.light);
-    this.shape(box, 0, -.55, 0, level.width, 1.1, level.depth, style.outdoors ? style.floor : 0x303b37);
+    if (style.outdoors) {
+      for (const layer of landscape(level)) {
+        this.object.add(layer);
+        this.resources.push(layer.geometry, layer.material);
+        if (layer instanceof THREE.InstancedMesh) this.resources.push(layer);
+      }
+    } else this.shape(box, 0, -.55, 0, level.width, 1.1, level.depth, 0x303b37);
     for (const tile of level.tiles) this.tile(tile, level, style);
     if (stage.level === 'cell') this.model('chest', -5.7, 0, -.8, .67, .67, .67, .24);
 
     if (level.theme === 'yard') this.ballista(-4.4, -2.4);
-    if ([12, 21, 25, 35].includes(sceneId)) this.shape(box, level.focus.x, .084, level.focus.z + .64, .51, .10, .73, 0xaa7349, .55);
+    if (level.theme === 'library') this.trolley(-2.45, .78);
+    if ([12, 25, 44].includes(sceneId)) this.openBook(level.focus.x, .088, level.focus.z + .72);
+    if ([21, 35].includes(sceneId)) this.parchment(level.focus.x, .068, level.focus.z + .58);
     if (sceneId === 2) {
       this.key = propModel('key').clone();
       this.key.position.set(level.focus.x, .15, level.focus.z);
@@ -139,7 +166,6 @@ export class LevelArt {
     const seed = Math.abs(Math.sin(row * 127.1 + col * 61.78));
     const varied = new THREE.Color(style.floor).multiplyScalar(.83 + seed * .27).getHex();
     if (style.outdoors) {
-      this.shape(box, x, -.031 + seed * .025, z, tileSize, .09, tileSize, varied);
       if (seed > .4 && piece === '.') this.shape(rock, x + .51, .05, z + .63, .23, .09, .15, varied, seed * 5);
     } else this.model('floor', x, 0, z, 1, 1, 1, Math.floor(seed * 4) * Math.PI / 2, varied);
 
@@ -158,13 +184,14 @@ export class LevelArt {
     if (piece === 't') this.torch(x, 1.12, z, false);
     if (piece === 'b') this.model('barrel', x, 0, z, .68);
     if (piece === 'd') this.model('bed', x, 0, z, .58, .58, .58, Math.PI / 2);
-    if (piece === 's') this.model('bookshelf', x, 0, z, .85, 1.05, .85, col < 3 ? Math.PI / 2 : -Math.PI / 2);
+    if (piece === 's') this.bookshelf(x, z, row === 0 ? 0 : col < 3 ? Math.PI / 2 : -Math.PI / 2, style.wall);
     if (piece === 'u') this.model('table', x, 0, z, .83);
     if (piece === 'r' && !style.outdoors) this.model('crate', x, 0, z, .67);
     if (piece === 'r' && style.outdoors) this.shape(rock, x, .24, z, .73, .6, .52, stone, seed * 3);
     if (piece === 'c') this.model('column', x, 0, z, 1, 2.7, 1, 0, style.wall);
     if (piece === '^') this.tree(x, z, seed, level.theme);
     if (piece === 'H') this.house(x, z, seed);
+    if (piece === 'm') this.market(x, z);
     if (piece === 'w') this.well(x, z);
     if (piece === 'v') this.vat(x, z);
     if (piece === 'g') {
@@ -186,8 +213,13 @@ export class LevelArt {
       light.position.copy(flame.position).add(new THREE.Vector3(0, .15, .19));
       this.object.add(light);
     }
+    const glowMaterial = new THREE.SpriteMaterial({ map: firelightTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: .67 });
+    const glow = new THREE.Sprite(glowMaterial);
+    glow.position.copy(flame.position);
+    glow.scale.set(1.72, 1.72, 1);
+    this.object.add(glow);
     this.object.add(flame);
-    this.resources.push(geometry, material);
+    this.resources.push(geometry, material, glowMaterial);
     this.torches.push({ flame, light, seed: x + z });
   }
 
@@ -198,24 +230,105 @@ export class LevelArt {
     }
     const height = 1.65 + seed * 1.85;
     this.shape(cylinder, x, height * .34, z, .15, height * .67, .14, 0x593927);
+    if (theme === 'village' && seed > .53) {
+      this.shape(rock, x, height * .88, z, .89, .95, .73, 0x696c3f, seed * 5);
+      this.shape(rock, x + .53, height * .76, z - .15, .63, .70, .56, 0x78814c, seed * 8);
+      this.shape(rock, x - .46, height * .69, z + .27, .72, .60, .62, 0x515e3e, seed * 3);
+      return;
+    }
     this.shape(cone, x, height * .77, z, .86 + seed * .42, height * .75, .83, 0x415542, seed * 5);
     this.shape(cone, x, height * 1.08, z, .67 + seed * .24, height * .62, .66, 0x576745, seed * 5 + .4);
   }
 
   private house(x: number, z: number, seed: number): void {
-    this.shape(box, x, .79, z, 1.72, 1.57, 1.7, 0xc2a880);
+    this.shape(box, x, .18, z, 1.81, .36, 1.82, 0x776a57);
+    this.shape(box, x, 1.10, z, 1.74, 1.76, 1.7, seed > .5 ? 0xc5a980 : 0xb4a385);
     for (const side of [-1, 1]) {
-      this.shape(box, x + side * .75, .9, z + .861, .16, 1.77, .13, wood);
-      const roof = this.shapeRoof(x + side * .46, 1.91, z, side * -.51);
-      this.instance(box, box, simple, roof, seed > .5 ? 0x8f5743 : 0x606a54);
+      this.shape(box, x + side * .77, 1.16, z + .861, .16, 1.93, .13, wood);
+      const roof = this.shapeRoof(x + side * .49, 2.30, z, side * -.60);
+      this.instance(box, box, simple, roof, seed > .5 ? 0x915242 : 0x585d51);
+      for (let plank = 0; plank < 4; plank++) {
+        const beam = matrix(x + side * (.24 + .17 * plank), 2.46 - plank * .115, z, .043, .061, 1.98, 0);
+        this.instance(box, box, simple, beam, seed > .5 ? 0xae6951 : 0x6e7765);
+      }
     }
-    this.shape(box, x, .36, z + .868, .45, .72, .08, wood);
-    this.shape(box, x + .47, .91, z + .873, .25, .25, .08, 0xe2a458);
-    this.shape(box, x - .53, 2.04, z - .41, .26, .72, .28, stone);
+    this.shape(box, x, 1.93, z + .868, 1.78, .14, .12, wood);
+    this.shape(box, x - .27, .60, z + .868, .57, 1.04, .10, wood);
+    this.shape(box, x - .13, .64, z + .925, .057, .057, .045, 0xd19b57);
+    this.shape(box, x + .46, 1.25, z + .873, .42, .40, .12, wood);
+    this.shape(box, x + .46, 1.25, z + .94, .32, .30, .04, 0xe9b963);
+    this.shape(box, x + .46, 1.25, z + .973, .046, .31, .04, wood);
+    this.shape(box, x + .46, 1.25, z + .973, .32, .043, .04, wood);
+    this.shape(box, x - .53, 2.43, z - .41, .28, .68, .30, stone);
+    this.shape(box, x - .53, 2.77, z - .41, .37, .11, .38, 0x747366);
   }
 
   private shapeRoof(x: number, y: number, z: number, angle: number): THREE.Matrix4 {
     return new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(0, 0, angle)), new THREE.Vector3(1.12, .17, 1.94));
+  }
+
+  private market(x: number, z: number): void {
+    this.shape(box, x, .77, z, 1.66, .15, .77, wood);
+    for (const side of [-1, 1]) {
+      this.shape(box, x + side * .76, .97, z - .34, .09, 1.94, .13, wood);
+      this.shape(box, x + side * .76, .75, z + .33, .09, 1.5, .13, wood);
+    }
+    const cloth = [0x8e704f, 0xc4aa79, 0x8e704f, 0xc4aa79, 0x8e704f];
+    for (let i = 0; i < cloth.length; i++) {
+      this.shape(box, x + (i - 2) * .35, 1.72, z, .35, .09, .97, cloth[i]);
+      this.shape(box, x + (i - 2) * .35, 1.65, z + .47, .35, .13, .07, cloth[i]);
+    }
+    for (let i = 0; i < 6; i++) {
+      this.shape(rock, x + (i % 3 - 1) * .29, .91, z + (i < 3 ? .12 : -.12), .12, .077, .125, i % 2 ? 0xd4a062 : 0xbf8050);
+    }
+  }
+
+  private bookshelf(x: number, z: number, angle: number, color: number): void {
+    if (!angle) this.model('wall', x, 0, z - .38, .5, .99, 1, 0, color);
+    const position = (offset: number, depth: number) => ({
+      x: x + Math.cos(angle) * offset + Math.sin(angle) * depth,
+      z: z - Math.sin(angle) * offset + Math.cos(angle) * depth,
+    });
+    for (const side of [-1, 1]) {
+      const end = position(side * .54, .12);
+      this.shape(box, end.x, .82, end.z, .095, 1.59, .47, wood, angle);
+    }
+    const colors = [0x88704a, 0x657666, 0x934f44, 0x667386, 0x9d8b5e];
+    for (let shelf = 0; shelf < 3; shelf++) {
+      this.model('bookshelf', x, .27 + shelf * .53, z, .83, .85, .86, angle);
+      const center = position(0, .12);
+      this.shape(box, center.x, .33 + shelf * .53, center.z, 1.11, .075, .47, wood, angle);
+      for (let i = 0; i < 5; i++) {
+        const offset = (i - 2) * .17;
+        const book = position(offset, .19);
+        const height = .17 + .07 * Math.abs(Math.sin(i * 17 + shelf));
+        this.shape(box, book.x, .37 + height / 2 + shelf * .53, book.z, .11, height, .20, colors[(i + shelf) % colors.length], angle);
+      }
+    }
+  }
+
+  private trolley(x: number, z: number): void {
+    this.shape(box, x, .41, z, .77, .26, 1.03, wood);
+    this.shape(box, x, .56, z - .05, .53, .22, .62, iron);
+    this.shape(box, x + .14, .82, z + .14, .046, .45, .057, iron);
+    this.shape(rock, x + .14, 1.03, z + .14, .08, .087, .089, 0x96533e);
+    for (const side of [-1, 1]) {
+      for (const end of [-1, 1]) this.shape(wheel, x + side * .37, .35, z + end * .32, 1, 1, 1, 0x3b4142);
+    }
+  }
+
+  private openBook(x: number, y: number, z: number): void {
+    this.shape(box, x, y, z, .66, .066, .48, 0x653b2b);
+    for (const side of [-1, 1]) {
+      this.shape(box, x + side * .16, y + .042, z, .28, .033, .42, 0xd9bc84);
+      for (let i = 0; i < 4; i++) this.shape(box, x + side * .16, y + .061, z + (i - 1.5) * .061, .16, .006, .013, 0x887056);
+    }
+  }
+
+  private parchment(x: number, y: number, z: number): void {
+    this.shape(box, x, y, z, .51, .03, .69, 0xc5a36e);
+    this.shape(box, x - .08, y + .021, z - .05, .027, .006, .34, 0x7a5e3e, -.28);
+    this.shape(box, x + .05, y + .021, z + .14, .23, .006, .024, 0x7a5e3e, -.34);
   }
 
   private well(x: number, z: number): void {

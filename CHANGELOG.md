@@ -1,5 +1,12 @@
 # Changelog
 
+## Development
+
+- Added Imral’s hood and eye patch, furnished the library, and dressed the
+  village with a market, townspeople, and faceted terrain.
+- Moved touch encounters to the lower right so players can see the characters
+  while approaching, talking, or dueling.
+
 ## 1.0.0
 
 - Added a static browser game covering all 48 scenes in Abdullaah’s completed

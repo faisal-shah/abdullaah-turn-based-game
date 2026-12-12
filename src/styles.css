@@ -109,6 +109,8 @@ button:disabled { cursor: default; opacity: .55; }
 .stage-state { position: absolute; top: 20px; right: 20px; text-shadow: 0 1px 3px #000; color: #f7b49b; letter-spacing: .22em; }
 .stage-foot { position: absolute; bottom: 15px; left: 16px; right: 16px; display: flex; align-items: end; justify-content: space-between; gap: 12px; pointer-events: none; }
 .stage-foot button { pointer-events: auto; }
+.stage-control { margin-left: auto; }
+.fatal .movement, .fatal .keyboard-guide { display: none; }
 .keyboard-guide { display: flex; align-items: center; gap: 4px; color: #ccc3af; font-size: .75rem; }
 .keyboard-guide span { margin-left: 4px; }
 kbd { border: 1px solid #514e42; background: #1c1e19; border-radius: 3px; color: #e9dfca; padding: 2px 4px; }
@@ -265,4 +267,19 @@ dialog::backdrop { background: #080b09bc; backdrop-filter: blur(3px); }
   .interaction p { font-size: .72rem; }
   .actions:not(:empty) { margin-top: 3px; }
   .game.reading .chapter-scroll { overflow: visible; }
+}
+
+@media (pointer: coarse) {
+  .stage-control { display: none; }
+  .interaction {
+    inset: auto 8px 9px auto;
+    width: max-content;
+    min-width: 0;
+    max-width: calc(100% - 156px);
+    transform: none;
+    padding: 6px 7px;
+  }
+  .interaction p { font-size: .74rem; }
+  .actions:not(:empty) { margin-top: 4px; }
+  .actions .utility { padding-inline: 7px; }
 }

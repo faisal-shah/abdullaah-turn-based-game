@@ -24,6 +24,7 @@ const feedback: Record<DuelFeedback, string> = {
 };
 
 const strikes: AnimationName[] = ['strike', 'thrust', 'sweep'];
+const imralScenes = new Set([1, 3, 4, 6, 8, 11, 13, 14, 16, 24, 28, 29, 30, 38]);
 const movement = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight', 'ShiftLeft', 'ShiftRight']);
 const cameraOffset = new THREE.Vector3(5.6, 7.5, 10.3);
 const right = new THREE.Vector2(cameraOffset.z, -cameraOffset.x).normalize();
@@ -45,6 +46,7 @@ export class World {
   private art?: LevelArt;
   private stage?: SceneStage;
   private opponent?: Actor;
+  private companion?: Actor;
   private duel?: Duel;
   private interacted = false;
   private stageId = 0;
@@ -95,11 +97,13 @@ export class World {
     this.art?.dispose();
     this.opponent?.dispose();
     this.opponent = undefined;
+    this.companion?.dispose();
+    this.companion = undefined;
     this.level = loadLevel(stage.level);
     this.art = new LevelArt(this.level, stage, sceneId);
     this.scene.add(this.art.object);
     this.scene.background = this.art.background;
-    this.scene.fog = new THREE.FogExp2(this.art.background, .046);
+    this.scene.fog = new THREE.FogExp2(this.art.background, ['yard', 'wilds', 'village', 'battlefield'].includes(this.level.theme) ? .029 : .046);
     this.hemisphere.color.copy(this.art.light);
     this.player.reset();
     this.player.showBlades([7, 8, 15, 16, 17, 24, 29, 30, 39, 41, 42, 44, 45, 46, 48].includes(sceneId));
@@ -110,7 +114,7 @@ export class World {
     this.followCamera(1);
     this.publish();
     if (!stage.character) return;
-    const opponent = await Actor.create(stage.character);
+    const opponent = await Actor.create(stage.character, stage.character === 'mage' && imralScenes.has(sceneId));
     if (change !== this.change) { opponent.dispose(); return; }
     opponent.object.position.set(focus.x, 0, focus.z);
     opponent.object.rotation.y = Math.atan2(spawn.x - focus.x, spawn.z - focus.z);
@@ -121,6 +125,17 @@ export class World {
     if (sceneId === 42) opponent.animate('fall', true);
     this.opponent = opponent;
     this.scene.add(opponent.object);
+    if (sceneId === 37) {
+      opponent.showBlades(false);
+      const child = await Actor.create('player');
+      if (change !== this.change) { child.dispose(); return; }
+      child.showBlades(false);
+      child.setHeightScale(.62);
+      child.object.position.set(focus.x + .98, 0, focus.z + .34);
+      child.object.rotation.y = opponent.object.rotation.y;
+      this.companion = child;
+      this.scene.add(child.object);
+    }
     this.publish();
   }
 
@@ -316,6 +331,7 @@ export class World {
     this.updateDuel(delta);
     this.player.update(delta);
     this.opponent?.update(delta);
+    this.companion?.update(delta);
     const active = Boolean(this.duel && !isFinished(this.duel));
     const danger = Boolean(this.duel && isTelegraphing(this.duel, this.time));
     const marker = Boolean(this.stage?.encounter && this.stage.encounter.kind !== 'spell' && !this.interacted && (!this.duel || active));
@@ -333,6 +349,7 @@ export class World {
     this.renderer.setAnimationLoop(null);
     this.art?.dispose();
     this.opponent?.dispose();
+    this.companion?.dispose();
     this.player.dispose();
     this.renderer.dispose();
     this.host.replaceChildren();

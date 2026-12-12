@@ -9,7 +9,8 @@ copies and strip character clips the game does not use.
 | Role | Shipped model |
 | --- | --- |
 | Protagonist | KayKit Rogue |
-| Imral and the Grammarians | KayKit Mage |
+| Imral | KayKit Mage body and staff with the Rogue Hooded head and an original eye patch |
+| Grammarians | KayKit Mage |
 | Guards, general, Warden and Warlord | KayKit Knight |
 | Performers, traveler and villagers | KayKit Rogue Hooded |
 | Tomb spirits, remains and demon | KayKit Skeleton Warrior |
@@ -22,10 +23,10 @@ and their in-game uses are in `src/animation-names.ts`.
 | Location | Pieces and dressing |
 | --- | --- |
 | Cell block and forked corridors | KayKit walls, grate, arch, tile, bed, chest, barrels, torches and keyring |
-| Library and school | KayKit shelves, tables, columns, torches and stone kit |
+| Library and school | KayKit shelves, tables, columns, torches and stone kit, with original bookcases, books and a wheeled lever |
 | Training yard and temple trail | KayKit arches and storage props, original trees and siege crossbow |
 | Castle and enemy castle | KayKit columns, banners, arches, torches and tables |
-| Wilds and village | Original rocks, trees, houses and well, KayKit tables and lanterns |
+| Wilds and village | Original terrain, hills, skies, rocks, trees, houses, market stall and well, with KayKit tables and lanterns |
 | Battlefields and tombs | Original stones and headstones, KayKit arch and skeleton |
 | Black Keep | KayKit stone kit and columns, original vat, spirits and summoning circle |
 

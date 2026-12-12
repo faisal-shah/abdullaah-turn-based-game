@@ -9,7 +9,7 @@
   },
   "library": {
     "name": "The library", "theme": "library",
-    "map": ["##g##a###", "#ss..ss.#", "#t..!.s.#", "#s..u...a", "#s...u.c#", "#...@...#", "#########"]
+    "map": ["#gs#asgs#", "#s.....s#", "#t..!.s.#", "#s..u...a", "#s...u.c#", "#...@...#", "#########"]
   },
   "yard": {
     "name": "The training yard", "theme": "yard",
@@ -29,7 +29,7 @@
   },
   "village": {
     "name": "The village", "theme": "village",
-    "map": ["^^H...H^^", "^...t...^", "^H.....H^", "....w!...", "^H.....u^", "^...@...^", "^^^^.^^^^"]
+    "map": ["^^H...H^^", "^...t...^", "^H..m..H^", "....w!...", "^H.....u^", "^...@...^", "^^^^.^^^^"]
   },
   "battlefield": {
     "name": "The battlefields", "theme": "battlefield",

@@ -16,7 +16,7 @@ spar, and cast words of magic, then decide what happens next through Abdullaahâ€
 | Strike, parry, dodge | J, K, L | Tap the duel buttons |
 | Choose a story option or cast a word | 1, 2, 3 | Tap its button |
 
-Landscape keeps the world and choices side by side on phones. **Story mode**
+Landscape keeps the world and choices side by side on phones. **Story mode** in Settings
 plays the whole script through choices alone and remains available when WebGL 2
 is unavailable. The journal keeps discovered endings when you retry or restart.
 

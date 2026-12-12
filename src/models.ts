@@ -37,11 +37,12 @@ export class Actor {
   private transient = false;
   private dead = false;
 
-  private constructor(gltf: GLTF, character: Character) {
+  private constructor(gltf: GLTF, character: Character, imralHood?: GLTF) {
     const figure = this.figure = clone(gltf.scene);
     if (character === 'mage') {
       for (const name of ['Spellbook_open', 'Spellbook']) figure.getObjectByName(name)?.removeFromParent();
     }
+    if (imralHood) this.dressImral(imralHood);
     const bounds = new THREE.Box3().setFromObject(figure);
     figure.position.y = -Math.min(bounds.min.y, 0);
     const shadow = new THREE.Mesh(new THREE.CircleGeometry(.68, 24), new THREE.MeshBasicMaterial({ color: 0x080e0c, transparent: true, opacity: .43, depthWrite: false }));
@@ -60,9 +61,41 @@ export class Actor {
     this.animate('idle');
   }
 
-  static async create(character: Character): Promise<Actor> { return new Actor(await load(character), character); }
+  static async create(character: Character, imral = false): Promise<Actor> {
+    const [gltf, hood] = await Promise.all([load(character), imral ? load('hooded') : undefined]);
+    return new Actor(gltf, character, hood);
+  }
 
   update(delta: number): void { this.mixer.update(delta); }
+
+  private dressImral(hooded: GLTF): void {
+    const head = this.figure.getObjectByName('Mage_Head');
+    const hood = hooded.scene.getObjectByName('Rogue_Head_Hooded');
+    const bone = this.figure.getObjectByName('head');
+    if (!(head instanceof THREE.SkinnedMesh) || !(hood instanceof THREE.SkinnedMesh) || !head.parent || !bone) return;
+    const replacement = hood.clone();
+    replacement.name = 'Imral_Hood';
+    // Both KayKit characters use the same ordered joint list and bind pose.
+    replacement.bind(head.skeleton, head.bindMatrix);
+    if (hood.material instanceof THREE.MeshStandardMaterial) {
+      const cloth = hood.material.clone();
+      cloth.color.setHex(0xa6a0ae);
+      replacement.material = cloth;
+      this.additions.push(cloth);
+    }
+    head.parent.add(replacement);
+    head.removeFromParent();
+    this.figure.getObjectByName('Mage_Hat')?.removeFromParent();
+
+    const lens = new THREE.SphereGeometry(1, 12, 8);
+    const leather = new THREE.MeshLambertMaterial({ color: 0x2b2624 });
+    const eyePatch = new THREE.Mesh(lens, leather);
+    eyePatch.position.set(-.176, .39, .508);
+    eyePatch.scale.set(.158, .113, .056);
+    eyePatch.rotation.z = -.14;
+    bone.add(eyePatch);
+    this.additions.push(lens, leather);
+  }
 
   showBlades(visible: boolean): void {
     for (const name of ['Knife', 'Knife_Offhand']) {
@@ -89,6 +122,8 @@ export class Actor {
     if (kind === 'ghost') this.figure.position.y += .16;
     if (kind === 'demon') this.object.scale.setScalar(1.33);
   }
+
+  setHeightScale(scale: number): void { this.object.scale.multiplyScalar(scale); }
 
   reset(): void {
     this.dead = this.transient = false;

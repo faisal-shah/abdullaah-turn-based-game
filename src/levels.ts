@@ -15,9 +15,9 @@ export interface Level {
 }
 
 export const tileSize = 2;
-export const pieces = '#agtbdsucfr^Hwv!@.';
+export const pieces = '#agtbdsucfr^Hmwv!@.';
 export const levelIds = Object.keys(levels) as LevelId[];
-const solid = '#bdsucfr^Hwv';
+const solid = '#bdsucfr^Hmwv';
 
 export function loadLevel(id: LevelId): Level {
   const { name, theme, map } = levels[id];
