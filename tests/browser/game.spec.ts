@@ -62,7 +62,8 @@ test('falls back to playable story mode when WebGL is unavailable', async ({ pag
 
 test('enters the training duel, enables choices after victory and exposes story mode', async ({ page }) => {
   await open(page, '?scene=7');
-  await expect(page.getByRole('button', { name: 'Take the weapons', exact: false })).toBeDisabled();
+  const nextChoice = page.getByRole('button', { name: /Take the weapons and do what/ });
+  await expect(nextChoice).toBeDisabled();
   await page.keyboard.down('KeyW');
   await page.keyboard.down('KeyD');
   await expect(page.getByRole('button', { name: 'Practice sparring' })).toBeVisible();
@@ -75,7 +76,7 @@ test('enters the training duel, enables choices after victory and exposes story 
     await page.keyboard.press('KeyJ');
     await expect(page.getByText('Duel won.')).toBeVisible({ timeout: 650 });
   }).toPass({ timeout: 10_000, intervals: [100] });
-  await expect(page.getByRole('button', { name: 'Take the weapons', exact: false })).toBeEnabled();
+  await expect(nextChoice).toBeEnabled();
   await page.getByRole('button', { name: 'Story mode', exact: true }).click();
   await expect(page.locator('.viewport')).toBeHidden();
   await page.getByRole('button', { name: 'Settings' }).click();
