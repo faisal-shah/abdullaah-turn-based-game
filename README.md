@@ -9,6 +9,7 @@ script into a playable game.
 | Path | Description |
 | --- | --- |
 | `notes/original-notes.md` | The 31 handwritten pages, transcribed, cleaned up, and formatted in page order. |
+| `notes/completed-story.md` | The full script with every gap filled and the unwritten branches (Scenes 44 to 48) written, in his voice. Decisions are listed at the top. |
 | `notes/raw/` | The raw transcription, one file per page (`01.txt` to `31.txt`), unedited. |
 
 ## Story structure
@@ -29,22 +30,26 @@ flowchart TD
     S6 --> S13 & S14
     S7 --> S15 & S16
     S8 --> S17 & S18
-    S9 -.-> S19 & S20
+    S9 --> S19 & S20
     S10 --> S21 & S22
     S11 --> S23 & S24
     S12 --> S25 & S11
     S13 --> S10 & S26
-    S14 -.-> S27 & S28
-    S16 -.-> S29 & S30
-    S17 --> X17["general / commander<br/>(not written)"]
-    S19 -.-> S31 & S32
-    S20 -.-> S33 & S34
-    S21 -.-> S35 & S36
+    S14 --> S27 & S28
+    S16 --> S29 & S30
+    S17 --> S44 & S45
+    S19 --> S31 & S32
+    S20 --> S33 & S34
+    S21 --> S35 & S36
     S25 --> S37 & S38
-    S26 -.-> S39 & S40 & S41
-    S29 -.-> S42 & S43
-    S33 --> X33["dark magic / infiltrate<br/>(not written)"]
-    S35 --> X35["village / ally<br/>(not written)"]
+    S26 --> S39 & S40 & S41
+    S29 --> S43 & S42
+    S33 --> S46 & S47
+    S35 --> S37 & S48
+    S44 --> S37
+    S48 --> S42
+    S38 -.->|loop| S1
 ```
 
-Solid edges are numbered in the notes. Dashed edges are inferred.
+Scenes 44 to 48 and the edges into them exist only in `completed-story.md`.
+The dashed edge is the time loop that ends Scene 38.
