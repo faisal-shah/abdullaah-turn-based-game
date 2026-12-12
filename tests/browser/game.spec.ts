@@ -93,6 +93,7 @@ for (const [side, tool, destination] of [
     const approach = page.getByRole('button', { name: 'Walk to the marker' });
     if (await approach.isVisible()) await approach.click();
     await page.getByRole('button', { name: tool, exact: true }).click();
+    if (tool === 'Pull the lever') await expect(page.getByText('Pulling the lever…', { exact: true })).toBeVisible();
     await expect(page.getByRole('heading', { name: destination, exact: true })).toBeVisible();
   });
 }

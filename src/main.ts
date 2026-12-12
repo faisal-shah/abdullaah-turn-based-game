@@ -164,6 +164,10 @@ function select(index: number): void {
     animateChoice(next, 'Picking up the keys…', world.takeKeys());
     return;
   }
+  if (scene.id === 11 && index === 0 && world && !reading()) {
+    animateChoice(next, 'Pulling the lever…', world.pullLever());
+    return;
+  }
   audio.play('choice');
   go(next);
 }
@@ -171,10 +175,10 @@ function select(index: number): void {
 function chooseInWorld(index: number): void {
   const { id } = sceneOf(progress);
   const encounter = stages[id].encounter;
-  if (id !== 2 && encounter?.kind === 'choice' && !blocked() && !stagedChoice && !paused() && !traveling) {
+  if (id !== 2 && id !== 11 && encounter?.kind === 'choice' && !blocked() && !stagedChoice && !paused() && !traveling) {
     const next = choose(progress, index);
     if (next !== progress) {
-      audio.play(id === 10 || id === 11 ? 'door' : 'paper');
+      audio.play(id === 10 ? 'door' : 'paper');
       animateChoice(next, encounter.label, 350);
     }
   } else select(index);

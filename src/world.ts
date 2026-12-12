@@ -34,6 +34,7 @@ const imralScenes = new Set([1, 3, 4, 6, 8, 11, 13, 14, 16, 24, 28, 30, 38]);
 const movement = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight', 'ShiftLeft', 'ShiftRight']);
 const cameraOffset = new THREE.Vector3(5.6, 7.5, 10.3);
 const pickupOffset = new THREE.Vector3(4.55, 3.05, 1.95);
+const leverOffset = new THREE.Vector3(5.2, 3.8, -.95);
 const right = new THREE.Vector2(cameraOffset.z, -cameraOffset.x).normalize();
 const down = new THREE.Vector2(cameraOffset.x, cameraOffset.z).normalize();
 const encounterRange = 2.75;
@@ -45,6 +46,13 @@ interface KeyPickup {
   phase: 'approach' | 'take' | 'gate' | 'unlock' | 'leave';
   started: number;
   latchHeard?: boolean;
+}
+
+interface LeverPull {
+  point: Point;
+  resolve: (completed: boolean) => void;
+  started?: number;
+  sounded?: boolean;
 }
 
 export class World {
@@ -85,10 +93,13 @@ export class World {
   private nextFootstep = 0;
   private nextAmbientCheck = 0;
   private pickup?: KeyPickup;
+  private lever?: LeverPull;
   private keyInHand = false;
   private closeup = 0;
   private wakeAt = 0;
   private wakingUntil = 0;
+
+  private get performing(): boolean { return Boolean(this.pickup || this.lever); }
 
   private constructor(private readonly host: HTMLElement, private readonly player: Actor, private readonly events: WorldEvents, context: WebGL2RenderingContext) {
     this.renderer = new THREE.WebGLRenderer({ canvas: context.canvas as HTMLCanvasElement, context });
@@ -121,6 +132,7 @@ export class World {
   async enter(sceneId: number, stage: SceneStage, keepPosition: boolean): Promise<void> {
     const change = ++this.change;
     this.finishPickup(false);
+    this.finishLever(false);
     const continueInPlace = keepPosition && this.stage?.level === stage.level;
     this.stage = stage;
     this.stageId = sceneId;
@@ -195,7 +207,11 @@ export class World {
 
   setVisible(visible: boolean): void {
     this.shown = visible;
-    if (!visible) { this.finishPickup(true); this.clearInput(); }
+    if (!visible) {
+      this.finishPickup(true);
+      this.finishLever(true);
+      this.clearInput();
+    }
   }
 
   setQuality(low: boolean): void {
@@ -216,7 +232,7 @@ export class World {
   input(code: string, pressed: boolean): boolean {
     if (!movement.has(code)) return false;
     if (pressed && (this.paused || !this.shown)) return false;
-    if (pressed && this.pickup) return true;
+    if (pressed && this.performing) return true;
     if (pressed) { this.keys.add(code); if (!code.startsWith('Shift')) this.stopWalking(); }
     else this.keys.delete(code);
     return true;
@@ -224,16 +240,16 @@ export class World {
 
   private stopWalking(): void { this.route = []; this.approach = undefined; }
 
-  clearInput(): void { this.keys.clear(); if (!this.pickup) this.stopWalking(); this.touch.set(0, 0); }
+  clearInput(): void { this.keys.clear(); if (!this.performing) this.stopWalking(); this.touch.set(0, 0); }
 
   steer(x: number, z: number): void {
-    if (this.paused || !this.shown || this.pickup) return;
+    if (this.paused || !this.shown || this.performing) return;
     this.touch.set(x, z);
     if (x || z) this.stopWalking();
   }
 
   walkAt(clientX: number, clientY: number): void {
-    if (!this.level || this.paused || !this.shown || this.pickup || this.stage?.fatal || this.duel?.health === 0) return;
+    if (!this.level || this.paused || !this.shown || this.performing || this.stage?.fatal || this.duel?.health === 0) return;
     const frame = this.host.getBoundingClientRect();
     const x = (clientX - frame.left) / frame.width * 2 - 1;
     const y = 1 - (clientY - frame.top) / frame.height * 2;
@@ -283,7 +299,7 @@ export class World {
   }
 
   interact(selectedExit?: WorldExit): void {
-    if (this.interacted || this.paused || !this.shown || this.pickup) return;
+    if (this.interacted || this.paused || !this.shown || this.performing) return;
     const exit = selectedExit ?? this.closestExit();
     if (exit && this.stage?.exits?.includes(exit)) {
       if (distance(this.player.object.position, exit.point) > exitRange) this.walkToMarker(exit.point, exitRange);
@@ -304,7 +320,7 @@ export class World {
       return;
     }
     this.stopWalking();
-    if (encounter.kind === 'choice' && this.stageId === 2) { this.events.choice(encounter.choice); return; }
+    if (encounter.kind === 'choice' && (this.stageId === 2 || this.stageId === 11)) { this.events.choice(encounter.choice); return; }
     if (encounter.kind === 'duel') {
       if (!this.opponent) return;
       const enemyHealth = this.stageId === 7 ? 4 : this.stageId === 44 ? 7 : 5;
@@ -421,6 +437,44 @@ export class World {
     if (player.position.z < gate.z - .10 || !this.route.length) this.finishPickup(true);
   }
 
+  pullLever(): Promise<boolean> {
+    const point = this.encounterPoint();
+    if (this.stageId !== 11 || !point || this.performing || !this.shown || this.paused) return Promise.resolve(false);
+    this.clearInput();
+    if (!this.walkToMarker(point, 1.05)) return Promise.resolve(false);
+    return new Promise((resolve) => { this.lever = { point, resolve }; });
+  }
+
+  private finishLever(completed: boolean): void {
+    const lever = this.lever;
+    this.lever = undefined;
+    lever?.resolve(completed);
+  }
+
+  private updateLever(): void {
+    const lever = this.lever;
+    if (!lever || !this.art) return;
+    if (lever.started === undefined) {
+      const player = this.player.object;
+      if (distance(player.position, lever.point) > 1.05) {
+        if (!this.route.length) this.finishLever(false);
+        return;
+      }
+      this.stopWalking();
+      this.interacted = true;
+      player.rotation.y = Math.atan2(lever.point.x - player.position.x, lever.point.z - player.position.z);
+      this.player.animate('interact', true);
+      lever.started = this.time;
+    }
+    const elapsed = this.time - lever.started;
+    if (elapsed >= .31 && !lever.sounded) {
+      this.events.sound('lever');
+      lever.sounded = true;
+    }
+    this.art.animateTrolley(THREE.MathUtils.smoothstep(elapsed, .24, .65), THREE.MathUtils.smoothstep(elapsed, .56, 1.53));
+    if (elapsed > 1.74) this.finishLever(true);
+  }
+
   duelAction(action: DuelAction): void {
     if (!this.duel || !this.opponent || this.paused || !this.shown) return;
     const previous = this.duel;
@@ -482,16 +536,16 @@ export class World {
   private followCamera(fraction: number): void {
     if (!this.level) return;
     const p = this.player.object.position;
-    const close = this.pickup?.phase === 'take' || this.pickup?.phase === 'unlock';
+    const close = this.pickup?.phase === 'take' || this.pickup?.phase === 'unlock' || this.lever?.started !== undefined;
     this.closeup = THREE.MathUtils.lerp(this.closeup, close && !this.reduced.matches ? 1 : 0, fraction);
     const targetHeight = this.camera.aspect > 1.7 ? .72 : .95;
-    const focus = this.pickup?.phase === 'unlock' ? this.art?.cellExit ?? this.level.focus : this.level.focus;
+    const focus = this.lever?.point ?? (this.pickup?.phase === 'unlock' ? this.art?.cellExit : undefined) ?? this.level.focus;
     this.nextTarget.set(p.x * .62 + focus.x * .27, targetHeight, p.z * .62 + focus.z * .27);
     this.target.lerp(this.nextTarget, fraction);
     const scale = 1 + Math.max(0, 1 - this.camera.aspect) * .68;
     this.camera.position.copy(this.target).addScaledVector(cameraOffset, scale);
     if (this.art?.outdoors) this.camera.position.y = this.target.y + 4.25 * scale;
-    this.closeCamera.copy(this.target).addScaledVector(pickupOffset, scale);
+    this.closeCamera.copy(this.target).addScaledVector(this.stageId === 11 ? leverOffset : pickupOffset, scale);
     this.camera.position.lerp(this.closeCamera, this.closeup);
     this.camera.lookAt(this.target);
   }
@@ -518,7 +572,7 @@ export class World {
       }
       return;
     }
-    if (this.time < this.wakingUntil || this.pickup?.phase === 'take' || this.pickup?.phase === 'unlock') return;
+    if (this.time < this.wakingUntil || this.pickup?.phase === 'take' || this.pickup?.phase === 'unlock' || this.lever?.started !== undefined) return;
     const x = Number(this.keys.has('KeyD') || this.keys.has('ArrowRight')) - Number(this.keys.has('KeyA') || this.keys.has('ArrowLeft'));
     const z = Number(this.keys.has('KeyS') || this.keys.has('ArrowDown')) - Number(this.keys.has('KeyW') || this.keys.has('ArrowUp'));
     const player = this.player.object;
@@ -593,6 +647,7 @@ export class World {
       this.updateDuel(step);
       this.player.update(step);
       this.updatePickup();
+      this.updateLever();
       this.opponent?.update(step);
       this.companion?.update(step);
     }
@@ -608,13 +663,14 @@ export class World {
     this.art.update(this.time, this.reduced.matches, marker, this.encounterDistance() <= encounterRange, danger);
     this.followCamera(this.reduced.matches ? 1 : 1 - Math.exp(-delta * 4));
     this.publish();
-    this.showMarker(marker && !this.duel && !this.pickup ? this.encounterPoint() : undefined);
+    this.showMarker(marker && !this.duel && !this.performing ? this.encounterPoint() : undefined);
     this.renderer.render(this.scene, this.camera);
   };
 
   dispose(): void {
     this.change++;
     this.finishPickup(false);
+    this.finishLever(false);
     this.resize.disconnect();
     this.renderer.domElement.removeEventListener('webglcontextlost', this.contextLost);
     this.renderer.setAnimationLoop(null);

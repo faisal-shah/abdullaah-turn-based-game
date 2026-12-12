@@ -1,4 +1,4 @@
-export type Sound = 'choice' | 'interact' | 'keys' | 'door' | 'paper' | 'fire' | 'ripples' | 'strike' | 'parry' | 'hit' | 'finish' | 'dodge' | 'windup' | 'stone-step' | 'earth-step';
+export type Sound = 'choice' | 'interact' | 'keys' | 'door' | 'lever' | 'paper' | 'fire' | 'ripples' | 'strike' | 'parry' | 'hit' | 'finish' | 'dodge' | 'windup' | 'stone-step' | 'earth-step';
 type Sweep = [from: number, to: number, volume: number, waveform: OscillatorType];
 type Noise = [frequency: number, volume: number, bandwidth?: number];
 interface Effect { duration: number; sweep?: Sweep; noise?: Noise }
@@ -8,6 +8,7 @@ const effects: Record<Sound, Effect> = {
   interact: { duration: .15, sweep: [352, 493, .049, 'sine'] },
   keys: { duration: .25, sweep: [1340, 980, .056, 'triangle'], noise: [1810, .071, 1.7] },
   door: { duration: .33, sweep: [88, 52, .048, 'triangle'], noise: [335, .13, 2.4] },
+  lever: { duration: .48, sweep: [168, 83, .071, 'triangle'], noise: [684, .16, 1.8] },
   paper: { duration: .20, noise: [1120, .093, 1.2] },
   fire: { duration: .58, sweep: [98, 35, .082, 'triangle'], noise: [523, .21, .56] },
   ripples: { duration: .48, sweep: [139, 594, .080, 'sine'], noise: [330, .14, 1.7] },

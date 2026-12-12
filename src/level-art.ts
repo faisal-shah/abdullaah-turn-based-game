@@ -73,6 +73,7 @@ export class LevelArt {
   private readonly keyStart?: THREE.Vector3;
   private keyHeld = false;
   private cellGate?: { opening: Point; door: THREE.Group };
+  private trolleyArt?: { root: THREE.Group; handle: THREE.Group; wheels: THREE.Group[]; x: number; z: number };
   private readonly magicTarget?: THREE.Group;
   private readonly magicBase: THREE.Vector3;
   private kind?: 'fire' | 'ripples' | 'souls';
@@ -111,7 +112,10 @@ export class LevelArt {
     if (stage.level === 'temple') this.templeInlay(level.focus);
     if (stage.level === 'guild-tower') this.canopy(0, -4.8);
     if (stage.level === 'arena') this.arena(level.focus);
-    if (level.theme === 'library') this.trolley(-2.45, .78);
+    if (level.theme === 'library') {
+      this.trolley(-2.45, .78);
+      if (sceneId === 23) this.animateTrolley(1, 1);
+    }
     if (stage.level === 'dead-end') this.tallyMarks(-2, -5.44);
     if (sceneId === 44) this.openBook(level.focus.x, .088, level.focus.z + .72);
     if ([21, 35].includes(sceneId)) this.parchment(level.focus.x, .068, level.focus.z + .58);
@@ -336,13 +340,52 @@ export class LevelArt {
   }
 
   private trolley(x: number, z: number): void {
-    this.shape(box, x, .41, z, .77, .26, 1.03, wood);
-    this.shape(box, x, .56, z - .05, .53, .22, .62, iron);
-    this.shape(box, x + .14, .82, z + .14, .046, .45, .057, iron);
-    this.shape(rock, x + .14, 1.03, z + .14, .08, .087, .089, 0x96533e);
+    const root = new THREE.Group();
+    const handle = new THREE.Group();
+    const wheels: THREE.Group[] = [];
+    const timber = new THREE.MeshLambertMaterial({ color: wood });
+    const metal = new THREE.MeshLambertMaterial({ color: iron });
+    const knob = new THREE.MeshLambertMaterial({ color: 0x96533e });
+    this.resources.push(timber, metal, knob);
+    const part = (parent: THREE.Group, geometry: THREE.BufferGeometry, material: THREE.Material,
+      x: number, y: number, z: number, width: number, height: number, depth: number) => {
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.position.set(x, y, z);
+      mesh.scale.set(width, height, depth);
+      parent.add(mesh);
+      return mesh;
+    };
+    part(root, box, timber, 0, .41, 0, .77, .26, 1.03);
+    part(root, box, metal, 0, .56, -.05, .53, .22, .62);
+    handle.position.set(.14, .61, .14);
+    part(handle, box, metal, 0, .21, 0, .048, .44, .058);
+    part(handle, rock, knob, 0, .43, 0, .087, .094, .088);
+    root.add(handle);
     for (const side of [-1, 1]) {
-      for (const end of [-1, 1]) this.shape(wheel, x + side * .37, .35, z + end * .32, 1, 1, 1, 0x3b4142);
+      for (const end of [-1, 1]) {
+        const axleWheel = new THREE.Group();
+        axleWheel.position.set(side * .37, .35, end * .32);
+        part(axleWheel, wheel, metal, 0, 0, 0, 1, 1, 1);
+        for (const angle of [0, Math.PI / 3, -Math.PI / 3]) {
+          part(axleWheel, box, timber, 0, 0, 0, .05, .55, .045).rotation.x = angle;
+        }
+        part(axleWheel, rock, metal, side * .02, 0, 0, .094, .095, .095);
+        root.add(axleWheel);
+        wheels.push(axleWheel);
+      }
     }
+    root.position.set(x, 0, z);
+    this.object.add(root);
+    this.trolleyArt = { root, handle, wheels, x, z };
+  }
+
+  animateTrolley(pull: number, travel: number): void {
+    const trolley = this.trolleyArt;
+    if (!trolley) return;
+    trolley.handle.rotation.x = .86 * pull;
+    trolley.root.position.set(trolley.x + travel * .56, Math.sin(travel * Math.PI) * .09, trolley.z - travel * 1.78);
+    trolley.root.rotation.y = -.29 * travel;
+    for (const wheel of trolley.wheels) wheel.rotation.x = travel * 6.4;
   }
 
   private openBook(x: number, y: number, z: number): void {

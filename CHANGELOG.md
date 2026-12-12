@@ -8,6 +8,7 @@
   between scenes.
 - Animated unlocking the cell gate and walking through it with the key in hand.
 - Kept walking and cinematics closer to real time on slower renderers.
+- Animated the library lever and its trolley, with a synchronized metal clack.
 - Added deeper mountain scenery, layered skies and a wider outdoor camera.
 - Added clickable world markers and removed overlapping equipment from
   character models.
