@@ -6,6 +6,33 @@ async function open(page: Page, query = ''): Promise<void> {
   await expect(page.locator('.viewport canvas')).toBeVisible();
 }
 
+async function finishCellEscape(page: Page, walkOut = false): Promise<void> {
+  const worldActions = page.locator('#actions');
+  await expect(page.getByText('Picking up the keys…', { exact: true })).toBeVisible();
+  await expect(page.locator('#game')).not.toHaveClass(/\bperforming\b/);
+  await expect(page.locator('#scene-index')).toHaveText('Scene 02');
+  if (walkOut) await page.keyboard.press('2');
+  const walk = worldActions.getByRole('button', { name: 'Walk to the gate', exact: true });
+  if (await walk.isVisible()) await walk.click();
+  await worldActions.getByRole('button', { name: 'Unlock the gate', exact: true }).click();
+  await expect(page.getByText('Unlocking the door…', { exact: true })).toBeVisible();
+  const leave = worldActions.getByRole('button', { name: 'Leave the cell', exact: true });
+  await expect(leave).toBeVisible();
+  await expect(page.locator('#scene-index')).toHaveText('Scene 02');
+  if (walkOut) {
+    await page.keyboard.down('KeyW');
+    await page.keyboard.down('KeyD');
+    try { await expect(page.getByRole('heading', { name: 'The keys', exact: true })).toBeVisible(); }
+    finally {
+      await page.keyboard.up('KeyW');
+      await page.keyboard.up('KeyD');
+    }
+  } else {
+    await leave.click();
+    await expect(page.getByRole('heading', { name: 'The keys', exact: true })).toBeVisible();
+  }
+}
+
 test('loads the production build at the Pages subpath, branches and saves', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (error) => errors.push(error.message));
@@ -31,7 +58,11 @@ test('loads the production build at the Pages subpath, branches and saves', asyn
 
 test('discovers the loop, preserves the journal and keeps scene previews separate', async ({ page }) => {
   await open(page);
-  for (const [key, id] of [['1', '02'], ['1', '05'], ['2', '12'], ['1', '25'], ['2', '38']]) {
+  await page.keyboard.press('1');
+  await expect(page.getByRole('heading', { name: 'Silence', exact: true })).toBeVisible();
+  await page.keyboard.press('1');
+  await finishCellEscape(page);
+  for (const [key, id] of [['2', '12'], ['1', '25'], ['2', '38']]) {
     await page.keyboard.press(key);
     await expect(page.locator('#scene-index')).toContainText(`Scene ${id}`);
     await expect(page.locator('#scene-index')).toBeVisible();
@@ -51,7 +82,7 @@ test('discovers the loop, preserves the journal and keeps scene previews separat
   await expect(page.getByRole('button', { name: 'Journal 1' })).toBeVisible();
 });
 
-test('fills the window and animates the key pickup, unlock, and exit', async ({ page }) => {
+test('fills the window and lets the player unlock and walk out of the cell', async ({ page }) => {
   await open(page, '?scene=2');
   const viewport = await page.locator('#viewport').boundingBox();
   expect(viewport).toEqual({ x: 0, y: 0, ...page.viewportSize() });
@@ -60,10 +91,7 @@ test('fills the window and animates the key pickup, unlock, and exit', async ({ 
   await expect(page.getByText(/the crazed man has dropped his ring of keys/)).toBeVisible();
   await page.getByRole('button', { name: 'Hide story' }).click();
   await page.getByRole('button', { name: /Grab the keys quietly/ }).click();
-  await expect(page.getByText('Picking up the keys…', { exact: true })).toBeVisible();
-  await expect(page.locator('#scene-index')).toHaveText('Scene 02');
-  await expect(page.getByText('Unlocking the door…', { exact: true })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'The keys', exact: true })).toBeVisible();
+  await finishCellEscape(page, true);
 });
 
 test('falls back to playable story mode when WebGL is unavailable', async ({ page }) => {

@@ -116,11 +116,12 @@ palette, exponential fog, a vignette and a little bloom on torches and magic.
 Chunky KayKit and Kenney meshes read as storybook, and the lighting and fog carry
 the dark mood. Tilt-shift and heavier effects are optional quality tiers.
 
-## Story rules the game must honor
+## Using the script
 
-- The script is the source of truth. Scene numbers, choices and targets come
-  from `notes/completed-story.md`. Do not rewrite the story in code.
-- Abdullaah owns the story. Changes to wording, branches or endings go through
-  him, not the implementing agent.
-- Death scenes keep their Sun Tzu quote. The five scenes the original notes did
-  not write (44 to 48) were added by Claude and are open to his edits.
+- Keep Abdullaah’s source material available. Story mode follows the generated
+  script from `notes/completed-story.md`.
+- Build the 3D adventure around enjoyable mechanics and readable choices. Use
+  Imral, the cell, the fork, the words of magic, and other selected elements as
+  recognizable parts of the adventure.
+- Adapt scenes, routes, and interactions to fit the game. The source notes and
+  the completed script record the story behind those choices.

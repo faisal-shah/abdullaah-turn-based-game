@@ -14,8 +14,8 @@ export type WorldStatus =
 
 interface WorldEvents {
   status: (status: WorldStatus) => void;
-  actionStatus: (label: string) => void;
   choice: (index: number) => void;
+  leaveCell: () => void;
   sound: (event: Sound) => void;
   ambient: (outdoors: boolean, fire: number) => void;
   marker: (point?: { x: number; y: number }) => void;
@@ -40,10 +40,11 @@ const down = new THREE.Vector2(cameraOffset.x, cameraOffset.z).normalize();
 const encounterRange = 2.75;
 const exitRange = 1.45;
 const pickupRange = .96;
+const gateRange = .62;
 
 interface KeyPickup {
   resolve: (completed: boolean) => void;
-  phase: 'approach' | 'take' | 'gate' | 'unlock' | 'leave';
+  phase: 'approach' | 'take' | 'spell' | 'unlock';
   started: number;
   latchHeard?: boolean;
 }
@@ -103,11 +104,14 @@ export class World {
   private lever?: LeverPull;
   private arrival?: ImralArrival;
   private keyInHand = false;
+  private gateUnlocked = false;
+  private leftCell = false;
   private closeup = 0;
   private wakeAt = 0;
   private wakingUntil = 0;
 
   private get performing(): boolean { return Boolean(this.pickup || this.lever); }
+  get hasCellKey(): boolean { return this.stageId === 2 && this.keyInHand; }
 
   private constructor(private readonly host: HTMLElement, private readonly player: Actor, private readonly events: WorldEvents, context: WebGL2RenderingContext) {
     this.renderer = new THREE.WebGLRenderer({ canvas: context.canvas as HTMLCanvasElement, context });
@@ -147,6 +151,7 @@ export class World {
     this.interacted = false;
     this.arrival = undefined;
     this.keyInHand = false;
+    this.gateUnlocked = this.leftCell = false;
     this.closeup = 0;
     this.wakeAt = this.wakingUntil = 0;
     this.route = [];
@@ -274,7 +279,8 @@ export class World {
     const exit = this.stage?.exits?.find(({ point }) => distance(point, destination) < .8);
     if (exit) { this.interact(exit); return; }
     const marker = this.encounterPoint();
-    if (marker && this.stage?.encounter && this.stage.encounter.kind !== 'spell' && !this.duel && !this.interacted && distance(marker, destination) < .8) {
+    if (marker && this.stage?.encounter && this.stage.encounter.kind !== 'spell' && !this.duel
+      && (!this.interacted || this.hasCellKey) && distance(marker, destination) < .8) {
       this.interact();
       return;
     }
@@ -286,9 +292,17 @@ export class World {
   }
 
   private encounterPoint(): Point | undefined {
+    const gate = this.cellGateTarget();
+    if (gate) return gate;
     const encounter = this.stage?.encounter;
     if (encounter && 'point' in encounter && encounter.point) return encounter.point;
     return this.opponent?.object.position ?? this.level?.focus;
+  }
+
+  private cellGateTarget(): Point | undefined {
+    const gate = this.art?.cellExit;
+    if (!this.hasCellKey || !gate) return undefined;
+    return { x: gate.x, z: gate.z + (this.gateUnlocked ? .24 : 1.02) };
   }
 
   private encounterDistance(): number {
@@ -313,7 +327,16 @@ export class World {
   }
 
   interact(selectedExit?: WorldExit): void {
-    if (this.interacted || this.paused || !this.shown || this.performing) return;
+    if (this.paused || !this.shown || this.performing || this.leftCell) return;
+    const gate = this.art?.cellExit;
+    const gateTarget = this.cellGateTarget();
+    if (gate && gateTarget) {
+      if (this.gateUnlocked) this.walkToMarker({ x: gate.x, z: gate.z - .42 }, .33);
+      else if (this.encounterDistance() > gateRange) this.walkToMarker(gateTarget, .48);
+      else this.events.choice(0);
+      return;
+    }
+    if (this.interacted) return;
     const exit = selectedExit ?? this.closestExit();
     if (exit && this.stage?.exits?.includes(exit)) {
       if (distance(this.player.object.position, exit.point) > exitRange) this.walkToMarker(exit.point, exitRange);
@@ -362,21 +385,31 @@ export class World {
     this.art.spell(word, this.level.focus, this.time);
   }
 
-  pullKeys(): boolean {
-    if (this.stageId !== 2 || !this.art || this.paused || !this.shown || this.pickup) return false;
+  pullKeys(): Promise<boolean> {
+    if (this.stageId !== 2 || !this.art || !this.level || this.paused || !this.shown || this.performing || this.hasCellKey) return Promise.resolve(false);
+    this.clearInput();
     this.player.animate('spell', true);
-    this.art.pullKey(this.player.object.position, this.time);
+    this.art.spell('ripples', this.level.focus, this.time);
     this.interacted = true;
-    this.stopWalking();
-    this.publish();
-    return true;
+    return new Promise((resolve) => { this.pickup = { resolve, phase: 'spell', started: this.time }; });
   }
 
   takeKeys(): Promise<boolean> {
-    if (this.stageId !== 2 || !this.level || this.pickup || !this.shown || this.paused) return Promise.resolve(false);
+    if (this.stageId !== 2 || !this.level || this.performing || !this.shown || this.paused || this.hasCellKey) return Promise.resolve(false);
     this.clearInput();
     if (!this.walkToMarker(this.level.focus, pickupRange)) return Promise.resolve(false);
     return new Promise((resolve) => { this.pickup = { resolve, phase: 'approach', started: this.time }; });
+  }
+
+  unlockCellGate(): Promise<boolean> {
+    const gate = this.art?.cellExit;
+    if (!gate || !this.hasCellKey || this.gateUnlocked || this.performing || !this.shown || this.paused
+      || this.encounterDistance() > gateRange) return Promise.resolve(false);
+    this.clearInput();
+    const player = this.player.object;
+    player.rotation.y = Math.atan2(gate.x + .48 - player.position.x, gate.z - player.position.z);
+    this.player.animate('interact', true);
+    return new Promise((resolve) => { this.pickup = { resolve, phase: 'unlock', started: this.time }; });
   }
 
   private finishPickup(completed: boolean): void {
@@ -416,25 +449,22 @@ export class World {
         const lift = THREE.MathUtils.smoothstep(elapsed, grasp, grasp + .21);
         this.art.holdKey(this.player.keyHandPosition(this.keyHand), lift);
       }
-      if (elapsed <= duration + .38) return;
-      if (!gate || !this.walkToMarker({ x: gate.x, z: gate.z + 1.07 }, .34)) { this.finishPickup(true); return; }
-      pickup.phase = 'gate';
-      this.events.actionStatus('Walking to the door…');
+      if (elapsed > duration + .38) this.finishPickup(true);
       return;
     }
-    if (!gate) { this.finishPickup(true); return; }
-    if (pickup.phase === 'gate') {
-      const reach = { x: gate.x, z: gate.z + 1.07 };
-      if (distance(player.position, reach) > .40 && this.route.length) return;
-      this.stopWalking();
-      player.rotation.y = Math.atan2(gate.x + .48 - player.position.x, gate.z - player.position.z);
-      this.player.animate('interact', true);
-      pickup.phase = 'unlock';
-      pickup.started = this.time;
-      this.events.actionStatus('Unlocking the door…');
+    if (pickup.phase === 'spell') {
+      const lift = THREE.MathUtils.smoothstep(elapsed, .04, .48);
+      this.player.keyHandPosition(this.keyHand);
+      this.keyHand.y += Math.sin(lift * Math.PI) * 1.35;
+      this.art.holdKey(this.keyHand, lift);
+      if (elapsed >= .62) {
+        this.keyInHand = true;
+        this.events.sound('keys');
+        this.finishPickup(true);
+      }
       return;
     }
-    if (pickup.phase === 'unlock') {
+    if (gate) {
       const contact = THREE.MathUtils.smoothstep(elapsed, .10, .34) * (1 - THREE.MathUtils.smoothstep(elapsed, .36, .62));
       this.keyHand.x = THREE.MathUtils.lerp(this.keyHand.x, gate.x + .57, contact);
       this.keyHand.y = THREE.MathUtils.lerp(this.keyHand.y, 1.08, contact);
@@ -443,12 +473,19 @@ export class World {
       if (elapsed > .35 && !pickup.latchHeard) { this.events.sound('door'); pickup.latchHeard = true; }
       this.art.openCellGate(THREE.MathUtils.smoothstep(elapsed, .36, 1));
       if (elapsed < 1.10) return;
-      if (!this.walkToMarker({ x: gate.x, z: gate.z - .35 }, .32)) { this.finishPickup(true); return; }
-      pickup.phase = 'leave';
-      this.events.actionStatus('Leaving the cell…');
-      return;
+      this.gateUnlocked = true;
     }
-    if (player.position.z < gate.z - .10 || !this.route.length) this.finishPickup(true);
+    this.finishPickup(Boolean(gate));
+  }
+
+  private checkCellExit(): void {
+    const gate = this.art?.cellExit;
+    if (!gate || !this.gateUnlocked || this.leftCell) return;
+    const { x, z } = this.player.object.position;
+    if (Math.abs(x - gate.x) > .7 || z >= gate.z - .10) return;
+    this.leftCell = true;
+    this.clearInput();
+    this.events.leaveCell();
   }
 
   pullLever(): Promise<boolean> {
@@ -549,6 +586,11 @@ export class World {
       };
       if (danger && !this.lastWarning) this.events.sound('windup');
       this.lastWarning = danger;
+    } else if (this.hasCellKey && this.art?.cellExit) {
+      status = {
+        mode: this.encounterDistance() <= (this.gateUnlocked ? exitRange : gateRange) ? 'near' : 'away',
+        label: this.gateUnlocked ? 'Leave the cell' : 'Unlock the gate',
+      };
     } else if (this.stage?.exits?.length) {
       const exit = this.closestExit();
       const nearest = exit && distance(this.player.object.position, exit.point) <= exitRange ? exit : undefined;
@@ -615,7 +657,7 @@ export class World {
       }
       return;
     }
-    if (this.time < this.wakingUntil || this.pickup?.phase === 'take' || this.pickup?.phase === 'unlock' || this.lever?.started !== undefined) return;
+    if (this.time < this.wakingUntil || (this.pickup && this.pickup.phase !== 'approach') || this.lever?.started !== undefined) return;
     const x = Number(this.keys.has('KeyD') || this.keys.has('ArrowRight')) - Number(this.keys.has('KeyA') || this.keys.has('ArrowLeft'));
     const z = Number(this.keys.has('KeyS') || this.keys.has('ArrowDown')) - Number(this.keys.has('KeyW') || this.keys.has('ArrowUp'));
     const player = this.player.object;
@@ -692,6 +734,7 @@ export class World {
       this.player.update(step);
       this.updatePickup();
       this.updateLever();
+      this.checkCellExit();
       this.opponent?.update(step);
       this.companion?.update(step);
     }
@@ -701,7 +744,7 @@ export class World {
     }
     const active = Boolean(this.duel && !isFinished(this.duel));
     const danger = Boolean(this.duel && isTelegraphing(this.duel, this.time));
-    const marker = Boolean(this.stage?.encounter && this.stage.encounter.kind !== 'spell' && !this.interacted && (!this.duel || active));
+    const marker = !this.leftCell && Boolean(this.hasCellKey || (this.stage?.encounter && this.stage.encounter.kind !== 'spell' && !this.interacted && (!this.duel || active)));
     this.art.setFocus(this.encounterPoint() ?? this.level.focus);
     this.art.setDestination(this.approach ? undefined : this.route.at(-1));
     this.art.update(this.time, this.reduced.matches, marker, this.encounterDistance() <= encounterRange, danger);

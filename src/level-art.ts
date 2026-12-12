@@ -79,7 +79,6 @@ export class LevelArt {
   private readonly magicBase: THREE.Vector3;
   private kind?: 'fire' | 'ripples' | 'souls';
   private castAt = -Infinity;
-  private pull?: { started: number; start: THREE.Vector3; target: THREE.Vector3 };
   private embers?: THREE.Points<THREE.BufferGeometry, THREE.PointsMaterial>;
   private focus: Point;
 
@@ -677,12 +676,6 @@ export class LevelArt {
     }
   }
 
-  pullKey(target: THREE.Vector3, now: number): void {
-    if (!this.key) return;
-    this.pull = { started: now, start: this.key.position.clone(), target };
-    this.spell('ripples', this.key.position, now);
-  }
-
   update(time: number, reducedMotion: boolean, marker: boolean, near: boolean, danger: boolean): void {
     this.updateWindowDust(reducedMotion ? 0 : time);
     this.marker.visible = marker;
@@ -716,15 +709,7 @@ export class LevelArt {
       this.magicTarget.position.set(this.magicBase.x + lift * .64, this.magicBase.y + lift * (1.1 + (reducedMotion ? 0 : Math.sin(time * 3) * .17)), this.magicBase.z);
       this.magicTarget.rotation.set(lift * .26, reducedMotion ? .4 : time * .57, lift * -.25);
     }
-    if (this.key) {
-      if (!this.keyHeld) this.key.rotation.y = reducedMotion ? .5 : time * .9;
-      if (this.pull) {
-        const fraction = Math.min(1, (time - this.pull.started) * 2.35);
-        this.key.position.lerpVectors(this.pull.start, this.pull.target, fraction);
-        this.key.position.y += Math.sin(fraction * Math.PI) * .85;
-        if (fraction === 1) { this.key.removeFromParent(); this.pull = undefined; }
-      }
-    }
+    if (this.key && !this.keyHeld) this.key.rotation.y = reducedMotion ? .5 : time * .9;
   }
 
   setFocus(focus: Point): void { this.focus = focus; }

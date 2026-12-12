@@ -24,6 +24,8 @@ alone and remains available when WebGL 2 is unavailable. The journal keeps
 discovered endings when you retry or restart.
 Use the marked passages, lever, journal and map in the 3D world to make story
 choices as you explore.
+Collect the cell key, reach the marked gate, and use it to unlock the way out.
+Walk through the open gate to reach the fork.
 
 ## Run locally
 

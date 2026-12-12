@@ -130,14 +130,14 @@ function setStagedChoice(label: string): void {
   game.classList.toggle('performing', Boolean(label));
 }
 
-function animateChoice(next: Progress, label: string, animation: number | Promise<boolean>): void {
+function animateChoice(next: Progress | undefined, label: string, animation: number | Promise<boolean>): void {
   const current = progress;
   setStagedChoice(label);
   renderChoices();
   renderInteraction();
   const finish = (completed: boolean) => {
     if (progress !== current || traveling) return;
-    if (completed || reading()) go(next);
+    if (next && (completed || reading())) go(next);
     else {
       setStagedChoice('');
       renderChoices();
@@ -151,6 +151,10 @@ function animateChoice(next: Progress, label: string, animation: number | Promis
 function select(index: number): void {
   if (blocked() || stagedChoice || paused() || traveling || (!reading() && !world)) return;
   const scene = sceneOf(progress);
+  if (scene.id === 2 && world?.hasCellKey && !reading()) {
+    if (index === 0) world.interact();
+    return;
+  }
   const next = choose(progress, index);
   if (next === progress) return;
   if (scene.id === 9 && world && !reading()) {
@@ -161,7 +165,7 @@ function select(index: number): void {
     return;
   }
   if (scene.id === 2 && index === 0 && world && !reading()) {
-    animateChoice(next, 'Picking up the keys…', world.takeKeys());
+    animateChoice(undefined, 'Picking up the keys…', world.takeKeys());
     return;
   }
   if (scene.id === 11 && index === 0 && world && !reading()) {
@@ -175,6 +179,10 @@ function select(index: number): void {
 function chooseInWorld(index: number): void {
   const { id } = sceneOf(progress);
   const encounter = stages[id].encounter;
+  if (id === 2 && world?.hasCellKey) {
+    if (!stagedChoice && !paused() && !traveling) animateChoice(undefined, 'Unlocking the door…', world.unlockCellGate());
+    return;
+  }
   if (id !== 2 && id !== 11 && encounter?.kind === 'choice' && !blocked() && !stagedChoice && !paused() && !traveling) {
     const next = choose(progress, index);
     if (next !== progress) {
@@ -186,7 +194,9 @@ function chooseInWorld(index: number): void {
 
 function renderChoices(): void {
   const scene = sceneOf(progress);
-  const buttons = scene.choices.map(({ text }, index) => {
+  const inCellEscape = !reading() && scene.id === 2 && world?.hasCellKey;
+  choices.hidden = Boolean(inCellEscape);
+  const buttons = (inCellEscape ? [] : scene.choices).map(({ text }, index) => {
     const button = choiceButton(text, () => select(index), index + 1);
     button.disabled = blocked() || Boolean(stagedChoice) || (!reading() && !world);
     return button;
@@ -257,7 +267,8 @@ function renderInteraction(): void {
   actions.replaceChildren();
   if (stagedChoice) return;
   if (status.mode === 'away') {
-    actions.append(actionButton('Walk to the marker', 'E', () => world?.interact()));
+    const label = world?.hasCellKey ? 'Walk to the gate' : 'Walk to the marker';
+    actions.append(actionButton(label, 'E', () => world?.interact()));
   } else if (status.mode === 'near' || status.mode === 'lost') {
     actions.append(actionButton(status.mode === 'lost' ? 'Retry duel' : status.label, 'E', () => world?.interact()));
   } else if (status.mode === 'exits') {
@@ -267,11 +278,12 @@ function renderInteraction(): void {
       actions.append(actionButton(label, nearby ? 'E' : null, () => world?.interact(exit)));
     }
   }
-  if (sceneOf(progress).id === 2 && progress.memories.includes(9) && (status.mode === 'away' || status.mode === 'near' || status.mode === 'interacted')) {
+  if (sceneOf(progress).id === 2 && world && !world.hasCellKey && progress.memories.includes(9)
+    && (status.mode === 'away' || status.mode === 'near' || status.mode === 'interacted')) {
     actions.append(actionButton('Ripples!', null, () => {
-      if (stagedChoice || !world?.pullKeys()) return;
+      if (stagedChoice || !world) return;
       audio.play('ripples');
-      animateChoice(choose(progress, 0), 'Casting…', 540);
+      animateChoice(undefined, 'Casting…', world.pullKeys());
     }));
   }
   if (status.mode === 'duel') {
@@ -376,7 +388,7 @@ function applyView(): void {
   renderInteraction();
   creatingWorld = import('./world').then(({ World }) => World.create(viewport, {
     status: acceptWorldStatus, choice: chooseInWorld, sound: (event) => audio.play(event),
-    actionStatus: (label) => { if (stagedChoice) { setStagedChoice(label); renderInteraction(); } },
+    leaveCell: () => { if (sceneOf(progress).id === 2) go(choose(progress, 0)); },
     ambient: (outdoors, fire) => audio.ambience(outdoors, fire), unavailable: worldFailed,
     marker: showWorldMarker,
   })).then((created) => {

@@ -1,7 +1,7 @@
 # Agent brief
 
-Abdullaah's turn-based choose-your-path story is being turned into a 3D low-poly,
-locked-angle action-adventure in three.js. Read in this order:
+Build a low-poly 3D adventure in three.js inspired by Abdullaah's
+choose-your-path story. Read in this order:
 
 1. `docs/DESIGN.md`: what to build and why
 2. `docs/ASSETS.md`: what free assets to use
@@ -18,9 +18,11 @@ Rules:
 - Gap assets (siege crossbow, vat of souls, summoning circle, ghosts) are built in
   house with three.js code and headless Blender (`/snap/bin/blender`). See
   "Built in-house" in `docs/ASSETS.md`. Keep generator scripts in `tools/`.
-- The story markdown is canonical. Generate game data from it. Never hand-edit
-  `story.json`.
-- The story belongs to Abdullaah. Do not rewrite scenes, branches or endings.
+- Generate Story mode data from the completed story markdown. Keep the source
+  material available for reference and generate `story.json` through the script.
+- Design for enjoyable play. Use recognizable characters, objects, magic words,
+  and selected scenes. Adapt scenes, routes, and interactions as the game needs.
+- Use sound effects and environmental audio.
 - Only use CC0, CC BY or OFL assets. Record every asset in `CREDITS.md` and
   `assets/LICENSES.json`. Do not commit raw downloaded packs.
 - Game rules stay pure TypeScript with no three.js import, so they run in Vitest.

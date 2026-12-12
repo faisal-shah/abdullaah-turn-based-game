@@ -11,6 +11,8 @@
 - Animated the library lever and its trolley, with a synchronized metal clack.
 - Added moonlight and drifting dust to the cell and staged Imral's entrance
   through the opening gate.
+- Made the cell escape playable between its animations. Collect the key, choose
+  when to unlock the gate, and walk through to the corridor.
 - Added deeper mountain scenery, layered skies and a wider outdoor camera.
 - Added clickable world markers and removed overlapping equipment from
   character models.
