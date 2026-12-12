@@ -1,5 +1,8 @@
 # Asset Catalog
 
+**Budget rule: $0, and no accounts.** Nothing may require creating an account,
+logging in, or giving an email address to download. That rules out Freesound
+(login to download), Sketchfab, Mixamo (Adobe account), and Sonniss (email).
 **Budget rule: $0.** Every asset, tool, font, service and hosting option in this
 project must be free. itch.io "name your own price" packs are fine at $0.
 Anything with a paid minimum, a paid "Extra" or "Pro" tier, or a Patreon gate is
@@ -89,7 +92,7 @@ Do not use FreePD (closed), Pixabay (restricts shipping raw audio), or Sonniss
 | Need | Source | License | Status |
 | --- | --- | --- | --- |
 | Footsteps, weapons, doors, UI | Kenney RPG Audio, Impact Sounds, Interface Sounds | CC0 | [V] |
-| Torch, crowd, ghost, magic whoosh | Freesound, filtered to CC0 only (free account needed to download) | CC0 | [V] FAQ, check each clip |
+| Torch, crowd, ghost, magic whoosh | Kenney Impact Sounds and RPG Audio first. For gaps, OpenGameArt CC0 sound effects (downloads need no login [?]). Do not use Freesound: it requires a login to download. Synthesize the rest in code with WebAudio (noise plus filter gives fire, wind and whooshes). | CC0 | [?] check each OGA item |
 | Dark music | Kevin MacLeod, incompetech.com | CC BY 4.0, a visible credit required | [V] |
 | Battle and cinematic music | OpenGameArt: "Fantasy - Battlegrounds", "CC0 - Cinematic Music", "Medieval: Battle" | CC0 per search snippet | [?] pages returned 403, open in a browser |
 | Library and keep music | Free Dark Fantasy Music by Lisette Amago (itch.io) | "royalty free", no named license | [V], email the creator before bundling |
@@ -123,6 +126,25 @@ LuizMelo, itch.io), Kenney Tiny Dungeon, Szadi Rogue Fantasy Catacombs
 packs with "do not redistribute" wording. Coverage of ghosts, demons, villagers,
 a library and a village is missing for free.
 
+## Downloading without an account
+
+- **itch.io (KayKit, LuizMelo, others):** no account is needed for free or
+  name-your-price packs. On the page, click Download Now, then "No thanks, just
+  take me to the downloads". This was tested in research with plain HTTP requests:
+  the page returns a CSRF token, a POST to `/download_url` returns a download-page
+  URL, and a POST to `/file/<upload id>` on that page returns a signed file URL
+  that lasts about 60 seconds. An agent can script this with `curl` and a cookie
+  jar, or drive it with Playwright.
+- **Kenney:** the pack pages load, but the download link is not in the static HTML
+  and plain `curl` without a browser User-Agent gets a 403. Use Playwright and
+  click the Download button. No login is shown on the site.
+- **Poly Haven, ambientCG, incompetech.com, Google Fonts' GitHub repo:** direct
+  downloads, no login.
+- **OpenGameArt, Quaternius, Poly Pizza:** direct download links expected, but not
+  confirmed because the research fetcher was blocked [?]. Verify in Phase 0.
+- If any asset turns out to need an account, drop it and pick another. Do not make
+  an account.
+
 ## Licensing practice
 
 1. Keep only CC0, CC BY and OFL items. No NonCommercial, no ShareAlike, no GPL.
@@ -144,4 +166,4 @@ These were not confirmed and take a few minutes in a browser:
   pose).
 - Kenney Nature Kit contents and file formats (GLB, FBX, OBJ).
 - OpenGameArt track licenses (CC0 vs other).
-- Freesound clips: take only CC0 ones.
+- OpenGameArt sound effects and music: confirm CC0 and that download needs no login.

@@ -19,8 +19,9 @@ flowchart LR
 Goal: know what we really have before designing around it.
 
 - Download the free tiers listed under "3D: core kit" in `ASSETS.md`, into a
-  scratch folder, not the repo. itch.io packs are "name your own price", so enter 0.
-  Do not pay for anything.
+  scratch folder, not the repo. itch.io packs are "name your own price": use
+  "No thanks, just take me to the downloads". Do not pay, and do not create an
+  account. See "Downloading without an account" in `ASSETS.md`.
 - Open each pack's GLB or glTF files in three.js (or a viewer) and list what is
   actually inside: character names, animation clip names, dungeon pieces.
 - Check the **[?]** items in `ASSETS.md` and update the file.
@@ -108,6 +109,6 @@ Stop here and show Abdullaah. His reaction decides what changes before Phase 3.
 
 ## Things only the user can do
 
-- Create the free accounts that some downloads need (Freesound login, itch.io
-  account if prompted). Nothing in the plan costs money.
+- Nothing. No accounts, no payments and no email addresses are needed anywhere in
+  the plan.
 - Play the vertical slice with Abdullaah and decide what to change.

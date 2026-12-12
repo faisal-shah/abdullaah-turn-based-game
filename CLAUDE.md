@@ -11,8 +11,10 @@ locked-angle action-adventure in three.js. Read in this order:
 
 Rules:
 
-- **Everything must be free.** No paid assets, tiers, tools or hosting. If a task
-  seems to need money, stop and tell the user.
+- **Everything must be free and account-free.** No paid assets, tiers, tools or
+  hosting, and no account creation, login or email address to download anything. If
+  a task seems to need money or an account, drop that asset and choose another, or
+  stop and tell the user.
 - The story markdown is canonical. Generate game data from it. Never hand-edit
   `story.json`.
 - The story belongs to Abdullaah. Do not rewrite scenes, branches or endings.
