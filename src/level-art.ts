@@ -74,6 +74,7 @@ export class LevelArt {
   private readonly spells: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>[] = [];
   private readonly exits: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>[] = [];
   private readonly pennants: THREE.Mesh[] = [];
+  private readonly keepBanners: THREE.PlaneGeometry[] = [];
   private readonly chimneyPuffs: { mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; x: number; z: number; phase: number }[] = [];
   private journalCover?: THREE.Group;
   private readonly key?: THREE.Group;
@@ -146,6 +147,7 @@ export class LevelArt {
     if (stage.level === 'guild-tower') this.canopy(0, -4.8);
     if (stage.level === 'arena') this.arena(level.focus);
     if (stage.level === 'village') this.villageEntrance(0, 2.45);
+    if (stage.level === 'keep') this.hangKeepBanners(-level.depth / 2 + 1.67);
     if (level.theme === 'library') {
       this.trolley(-2.45, .78);
       if (sceneId === 23) this.animateTrolley(1, 1);
@@ -668,11 +670,86 @@ export class LevelArt {
   }
 
   private vat(x: number, z: number): void {
-    this.shape(cylinder, x, .52, z, .79, 1.04, .79, 0x424c49);
-    this.shape(cylinder, x, 1.048, z, .73, .03, .73, 0x66a98c);
+    this.shape(cylinder, x, .51, z, .76, 1.02, .76, 0x374942);
+    this.shape(cylinder, x, .12, z, .84, .19, .84, 0x867654);
+    this.shape(cylinder, x, .89, z, .80, .09, .80, 0x897753);
+    for (let i = 0; i < 9; i++) {
+      const angle = i * Math.PI * 2 / 9;
+      this.shape(box, x + Math.cos(angle) * .745, .51, z + Math.sin(angle) * .745,
+        .10, .66, .09, 0x6f7055, -angle);
+    }
+    const rim = new THREE.TorusGeometry(.73, .078, 6, 24);
+    rim.rotateX(-Math.PI / 2);
+    this.shape(rim, x, 1.055, z, 1, 1, 1, 0x9e865c);
+    const surface = new THREE.CircleGeometry(.69, 24);
+    surface.rotateX(-Math.PI / 2);
+    const glow = new THREE.MeshLambertMaterial({ color: 0x73beaa, emissive: 0x3f9a7d, emissiveIntensity: .28 });
+    const liquid = new THREE.Mesh(surface, glow);
+    liquid.position.set(x, 1.035, z);
+    this.object.add(liquid);
+    this.resources.push(rim, surface, glow);
     const light = new THREE.PointLight(0x76e3b5, 14, 6);
     light.position.set(x, 1.23, z);
     this.object.add(light);
+  }
+
+  private hangKeepBanners(z: number): void {
+    const canvas = document.createElement('canvas');
+    canvas.width = 128;
+    canvas.height = 256;
+    const drawing = canvas.getContext('2d')!;
+    drawing.beginPath();
+    drawing.moveTo(4, 2);
+    drawing.lineTo(124, 2);
+    drawing.lineTo(124, 252);
+    drawing.lineTo(64, 223);
+    drawing.lineTo(4, 252);
+    drawing.closePath();
+    drawing.clip();
+
+    const dyedCloth = drawing.createLinearGradient(0, 0, 128, 0);
+    dyedCloth.addColorStop(0, '#3b202c');
+    dyedCloth.addColorStop(.44, '#773b49');
+    dyedCloth.addColorStop(1, '#48242f');
+    drawing.fillStyle = dyedCloth;
+    drawing.fillRect(0, 0, 128, 256);
+    drawing.strokeStyle = '#c49e6a';
+    drawing.lineWidth = 4;
+    drawing.beginPath();
+    drawing.moveTo(13, 10);
+    drawing.lineTo(13, 237);
+    drawing.lineTo(64, 212);
+    drawing.lineTo(115, 237);
+    drawing.lineTo(115, 10);
+    drawing.closePath();
+    drawing.stroke();
+    drawing.strokeStyle = '#b68d65';
+    drawing.lineWidth = 2;
+    drawing.beginPath();
+    drawing.ellipse(64, 117, 36, 57, 0, 0, Math.PI * 2);
+    drawing.stroke();
+    drawing.fillStyle = '#d3ae7a';
+    for (const [x, y] of [[40, 106], [56, 88], [72, 106]]) {
+      drawing.fillRect(x, y + 5, 16, 144 - y);
+      for (const gap of [0, 6, 12]) drawing.fillRect(x + gap, y, 4, 7);
+    }
+    drawing.fillStyle = '#54303a';
+    drawing.fillRect(62, 118, 4, 11);
+
+    const cloth = new THREE.CanvasTexture(canvas);
+    cloth.colorSpace = THREE.SRGBColorSpace;
+    const material = new THREE.MeshLambertMaterial({ map: cloth, alphaTest: .48, side: THREE.DoubleSide });
+    for (const x of [-2.63, 2.63]) {
+      const geometry = new THREE.PlaneGeometry(1.43, 2.24, 12, 14);
+      const banner = new THREE.Mesh(geometry, material);
+      banner.position.set(x, 2.06, z);
+      this.object.add(banner);
+      this.keepBanners.push(geometry);
+      this.resources.push(geometry);
+      this.shape(box, x, 3.18, z + .027, 1.62, .078, .088, 0x816248);
+      for (const side of [-1, 1]) this.shape(rock, x + side * .82, 3.18, z + .027, .085, .085, .085, 0x9f8356);
+    }
+    this.resources.push(cloth, material);
   }
 
   private ballista(x: number, z: number): void {
@@ -1006,6 +1083,16 @@ export class LevelArt {
     this.pennants.forEach((flag, index) => {
       flag.rotation.x = reducedMotion ? 0 : .20 + Math.sin(time * 2.5 + index * .64) * .31;
       flag.rotation.z = reducedMotion ? 0 : Math.sin(time * 2.5 + index * .64 + .8) * .13;
+    });
+    this.keepBanners.forEach((banner, index) => {
+      const vertices = banner.getAttribute('position');
+      for (let i = 0; i < vertices.count; i++) {
+        const x = vertices.getX(i);
+        const loose = (1.12 - vertices.getY(i)) / 2.24;
+        const movement = reducedMotion ? 0 : Math.sin(x * 7 + time * 1.5 + index * 1.7) * .047;
+        vertices.setZ(i, loose * (.035 * Math.sin(x * 12) + movement));
+      }
+      vertices.needsUpdate = true;
     });
     for (const { mesh, x, z, phase } of this.chimneyPuffs) {
       const drift = ((reducedMotion ? .5 : time * .22) + phase + 1) % 1;

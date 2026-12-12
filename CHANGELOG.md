@@ -47,6 +47,8 @@
   interaction prompts so more of the scene stays visible.
 - Made the Warden a playable boss. His ward only opens after a timed defense,
   and the ending appears after he falls.
+- Dressed the Black Keep with rippling banners and a brass-bound vessel for
+  the captured souls.
 - Added deeper mountain scenery, layered skies and a wider outdoor camera.
 - Added clickable world markers and removed overlapping equipment from
   character models.
