@@ -67,12 +67,13 @@ export class LevelArt {
   private readonly marker: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>;
   private readonly destination: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>;
   private readonly sparks: THREE.Points;
+  private windowDust?: THREE.Points<THREE.BufferGeometry, THREE.PointsMaterial>;
   private readonly spells: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>[] = [];
   private readonly exits: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>[] = [];
   private readonly key?: THREE.Group;
   private readonly keyStart?: THREE.Vector3;
   private keyHeld = false;
-  private cellGate?: { opening: Point; door: THREE.Group };
+  private cellGate?: { opening: Point; door: THREE.Group; light: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> };
   private trolleyArt?: { root: THREE.Group; handle: THREE.Group; wheels: THREE.Group[]; x: number; z: number };
   private readonly magicTarget?: THREE.Group;
   private readonly magicBase: THREE.Vector3;
@@ -105,7 +106,10 @@ export class LevelArt {
         this.buildCellGate(tile);
       } else this.tile(tile, level, style, divider);
     }
-    if (stage.level === 'cell') this.model('chest', -5.7, 0, -.8, .67, .67, .67, .24);
+    if (stage.level === 'cell') {
+      this.model('chest', -5.7, 0, -.8, .67, .67, .67, .24);
+      this.windowLight();
+    }
 
     if (stage.level === 'yard') this.ballista(-4.4, -2.4);
     if (stage.level === 'temple-trail') this.templeGate(0, -6);
@@ -253,6 +257,70 @@ export class LevelArt {
     this.object.add(flame);
     this.resources.push(geometry, material, glowMaterial);
     this.torches.push({ flame, light, seed: x + z });
+  }
+
+  private windowLight(): void {
+    const material = new THREE.ShaderMaterial({
+      uniforms: { tint: { value: new THREE.Color(0x93c6ec) }, groundMask: { value: 0 } },
+      vertexShader: `varying vec2 lightUV;
+        void main() {
+          lightUV = uv;
+          gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
+        }`,
+      fragmentShader: `uniform vec3 tint;
+        uniform float groundMask;
+        varying vec2 lightUV;
+        void main() {
+          float u = lightUV.x;
+          float v = lightUV.y;
+          float bars = .36 + .64 * smoothstep(.31, .63, .5 + .5 * cos((u + v * .082) * 32.));
+          float beam = pow(max(0., 1. - abs(u * 2. - 1.)), 1.35);
+          beam *= smoothstep(.02, .36, v) * (1. - smoothstep(.65, 1., v));
+          float litPatch = 1. - smoothstep(.15, .49, length((lightUV - .5) * vec2(1., .85)));
+          gl_FragColor = vec4(tint, bars * mix(beam * .15, litPatch * .26, groundMask));
+          #include <colorspace_fragment>
+        }`,
+      transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, side: THREE.DoubleSide,
+    });
+    this.resources.push(material);
+    for (const y of [1.35, 1.70, 2.03]) {
+      const geometry = new THREE.BufferGeometry();
+      geometry.setAttribute('position', new THREE.Float32BufferAttribute([
+        -4.42, y, -5.58, -3.58, y, -5.58,
+        -4.51, .10, -1.84, -2.20, .10, -1.84,
+      ], 3));
+      geometry.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 1, 1], 2));
+      geometry.setIndex([0, 1, 2, 1, 3, 2]);
+      this.object.add(new THREE.Mesh(geometry, material));
+      this.resources.push(geometry);
+    }
+    const patch = material.clone();
+    patch.uniforms.groundMask.value = 1;
+    const floorGeometry = new THREE.PlaneGeometry(2.95, 4.1);
+    const floorLight = new THREE.Mesh(floorGeometry, patch);
+    floorLight.rotation.set(-Math.PI / 2, 0, .15);
+    floorLight.position.set(-3.43, .071, -3.35);
+    this.object.add(floorLight);
+    this.resources.push(patch, floorGeometry);
+
+    const dust = new THREE.BufferGeometry();
+    dust.setAttribute('position', new THREE.BufferAttribute(new Float32Array(21 * 3), 3));
+    const motes = new THREE.PointsMaterial({ color: 0xc3dcf2, size: .045, opacity: .55, transparent: true, depthWrite: false });
+    this.windowDust = new THREE.Points(dust, motes);
+    this.windowDust.frustumCulled = false;
+    this.object.add(this.windowDust);
+    this.resources.push(dust, motes);
+  }
+
+  private updateWindowDust(time: number): void {
+    if (!this.windowDust) return;
+    const points = this.windowDust.geometry.getAttribute('position');
+    for (let i = 0; i < points.count; i++) {
+      const depth = (i * .137 + time * (.046 + i % 4 * .011)) % 1;
+      const sway = Math.sin(i * 8.3 + time * .55) * (.23 + depth * .52);
+      points.setXYZ(i, -4 + depth * .58 + sway, 1.75 - depth * 1.51 + Math.cos(i * 4.3 + time) * .15, -5.42 + depth * 3.42);
+    }
+    points.needsUpdate = true;
   }
 
   private tree(x: number, z: number, seed: number, theme: Theme, foreground: boolean): void {
@@ -523,13 +591,25 @@ export class LevelArt {
     for (const y of [.28, 1.05, 1.91]) bar(.72, y, 1.43, .095);
     bar(1.29, 1.08, .19, .24, brass);
     this.object.add(door);
-    this.cellGate = { opening, door };
+
+    const lightGeometry = new THREE.PlaneGeometry(1.26, 2.19);
+    const lightMaterial = new THREE.MeshBasicMaterial({ color: 0x94b5d8, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+    const light = new THREE.Mesh(lightGeometry, lightMaterial);
+    light.position.set(x, 1.10, z - .69);
+    light.visible = false;
+    this.object.add(light);
+    this.resources.push(lightGeometry, lightMaterial);
+    this.cellGate = { opening, door, light };
   }
 
   get cellExit(): Point | undefined { return this.cellGate?.opening; }
 
   openCellGate(amount: number): void {
-    if (this.cellGate) this.cellGate.door.rotation.y = amount * 1.42;
+    const gate = this.cellGate;
+    if (!gate) return;
+    gate.door.rotation.y = amount * 1.42;
+    gate.light.visible = amount > .02;
+    gate.light.material.opacity = amount * .48;
   }
 
   blocksCellGate(point: Point): boolean {
@@ -604,6 +684,7 @@ export class LevelArt {
   }
 
   update(time: number, reducedMotion: boolean, marker: boolean, near: boolean, danger: boolean): void {
+    this.updateWindowDust(reducedMotion ? 0 : time);
     this.marker.visible = marker;
     this.marker.material.color.setHex(danger ? 0xea8159 : near ? 0xf6d58a : 0xc3a16b);
     this.marker.material.opacity = near ? .84 : .58;

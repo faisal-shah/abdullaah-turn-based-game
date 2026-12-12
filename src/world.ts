@@ -55,6 +55,13 @@ interface LeverPull {
   sounded?: boolean;
 }
 
+interface ImralArrival {
+  gate: Point;
+  started: number;
+  footstep: number;
+  latchHeard?: boolean;
+}
+
 export class World {
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(39, 1, .1, 75);
@@ -94,6 +101,7 @@ export class World {
   private nextAmbientCheck = 0;
   private pickup?: KeyPickup;
   private lever?: LeverPull;
+  private arrival?: ImralArrival;
   private keyInHand = false;
   private closeup = 0;
   private wakeAt = 0;
@@ -137,6 +145,7 @@ export class World {
     this.stage = stage;
     this.stageId = sceneId;
     this.interacted = false;
+    this.arrival = undefined;
     this.keyInHand = false;
     this.closeup = 0;
     this.wakeAt = this.wakingUntil = 0;
@@ -179,6 +188,11 @@ export class World {
     if (change !== this.change) { opponent.dispose(); return; }
     opponent.object.position.set(focus.x, 0, focus.z);
     opponent.object.rotation.y = Math.atan2(spawn.x - focus.x, spawn.z - focus.z);
+    const arrivalGate = sceneId === 1 && !this.reduced.matches ? this.art.cellExit : undefined;
+    if (arrivalGate) {
+      opponent.object.position.set(arrivalGate.x, 0, arrivalGate.z - .58);
+      this.arrival = { gate: arrivalGate, started: this.time, footstep: this.time + .69 };
+    }
     if (stage.character === 'skeleton' && [12, 21, 25].includes(sceneId)) opponent.poseFallen();
     if (sceneId === 40) opponent.style('ghost');
     if (sceneId === 36) opponent.style('demon');
@@ -475,6 +489,35 @@ export class World {
     if (elapsed > 1.74) this.finishLever(true);
   }
 
+  private updateArrival(): void {
+    const arrival = this.arrival;
+    if (!arrival || !this.opponent || !this.level || !this.art) return;
+    const elapsed = this.time - arrival.started;
+    const opened = THREE.MathUtils.smoothstep(elapsed, .06, .64) * (1 - THREE.MathUtils.smoothstep(elapsed, 1.14, 1.78));
+    this.art.openCellGate(opened);
+    if (elapsed > .22 && !arrival.latchHeard) {
+      this.events.sound('door');
+      arrival.latchHeard = true;
+    }
+    if (elapsed < .34) return;
+    const p = this.opponent.object.position;
+    const focus = this.level.focus;
+    const travel = THREE.MathUtils.smoothstep(elapsed, .34, 2.17);
+    p.set(THREE.MathUtils.lerp(arrival.gate.x, focus.x, travel), 0, THREE.MathUtils.lerp(arrival.gate.z - .58, focus.z, travel));
+    const player = this.player.object.position;
+    this.opponent.object.rotation.y = Math.atan2(player.x - p.x, player.z - p.z);
+    if (travel < 1) {
+      this.opponent.animate('walk');
+      if (this.time >= arrival.footstep) {
+        this.events.sound('stone-step');
+        arrival.footstep = this.time + .37;
+      }
+    } else {
+      this.opponent.animate('idle');
+      this.arrival = undefined;
+    }
+  }
+
   duelAction(action: DuelAction): void {
     if (!this.duel || !this.opponent || this.paused || !this.shown) return;
     const previous = this.duel;
@@ -643,6 +686,7 @@ export class World {
     const step = delta / steps;
     for (let i = 0; i < steps; i++) {
       this.time += step;
+      this.updateArrival();
       this.updatePlayer(step);
       this.updateDuel(step);
       this.player.update(step);
