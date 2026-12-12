@@ -129,7 +129,7 @@ kbd { padding: 2px 4px; border: 1px solid #80705288; border-radius: 3px; backgro
   position: absolute;
   bottom: calc(var(--bottom) + 48px);
   right: var(--right);
-  max-width: min(250px, 21vw);
+  max-width: min(250px, calc(22vw - var(--right) - 8px));
   padding: 8px 10px;
   border: 1px solid #a58a5aaf;
   border-radius: 6px;
@@ -218,6 +218,13 @@ blockquote.epigraph { padding: 12px 14px; margin: 12px 0 0; background: #bd98611
 .choice-hint { margin: 0; color: #e3cd9e; font-size: .75rem; }
 .chapter-footer { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 2px 16px 6px; color: var(--quiet); font-size: .69rem; }
 .chapter-footer .utility { min-height: 28px; padding: 3px 7px; font-size: .71rem; }
+.chapter.scene-hud { width: max-content; max-width: min(46vw, 540px); background: #141812d6; box-shadow: 0 4px 18px #090c0966; }
+.scene-hud .chapter-head { padding: 7px 10px; gap: 14px; }
+.scene-hud .chapter-head h1 { font-size: clamp(1rem, 1.8vw, 1.4rem); }
+.scene-hud .choices:empty,
+.scene-hud #save-status:not(.save-warning),
+.scene-hud .chapter-footer:not(:has(.save-warning, button:not([hidden]))) { display: none; }
+.scene-hud .chapter-footer { justify-content: end; padding-inline: 10px; }
 
 body.story-mode .site-header { position: static; padding: 11px var(--left); min-height: 58px; justify-content: space-between; align-items: center; gap: 10px; background: #151913; border-bottom: 1px solid var(--line); }
 body.story-mode .brand { display: inline-flex; }
@@ -256,7 +263,7 @@ dialog::backdrop { background: #080b09bf; backdrop-filter: blur(3px); }
 
 @media (max-width: 760px) and (orientation: portrait) {
   .chapter { left: var(--left); right: var(--right); width: auto; transform: none; max-height: 60svh; }
-  .chapter.compact-choices { width: auto; }
+  .chapter.compact-choices, .chapter.scene-hud { width: auto; max-width: none; }
   .stage-foot, .interaction { bottom: calc(var(--bottom) + var(--chapter-height, 0px) + 9px); }
   .interaction { max-width: min(215px, calc(100vw - 159px - var(--left) - var(--right))); }
   .stage-control { display: none; }

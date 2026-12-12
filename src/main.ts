@@ -90,7 +90,9 @@ function updateSettings(): void {
 
 function updateSave(): void {
   if (preview) { save.textContent = 'Scene preview'; return; }
-  save.textContent = saveProgress(browserStorage, progress) ? 'Saved on this device' : 'Browser storage unavailable';
+  const saved = saveProgress(browserStorage, progress);
+  save.classList.toggle('save-warning', !saved);
+  save.textContent = saved ? 'Saved on this device' : 'Browser storage unavailable';
 }
 
 function finishTravel(): void {
@@ -227,6 +229,8 @@ function renderChoices(): void {
   const labels = !reading() && !storyExpanded ? adventureChoices[scene.id] : undefined;
   chapter.classList.toggle('compact-choices', Boolean(labels));
   const inWorldChoices = !reading() && (Boolean(stages[scene.id].exits) || (scene.id === 2 && world?.hasCellKey));
+  const ending = endingVisible();
+  chapter.classList.toggle('scene-hud', !reading() && !storyExpanded && !ending && (inWorldChoices || !scene.choices.length));
   choices.hidden = Boolean(inWorldChoices);
   choiceToggle.hidden = Boolean(inWorldChoices);
   const buttons = (inWorldChoices ? [] : scene.choices).map(({ text }, index) => {
@@ -241,7 +245,6 @@ function renderChoices(): void {
     note.textContent = 'Win the duel in the 3D world to continue.';
     choices.prepend(note);
   }
-  const ending = endingVisible();
   if (ending) {
     if (scene.loopTo !== null) choices.append(choiceButton('Wake in the cell again', () => go(followLoop(progress)), 1));
     if (progress.path.length > 1) choices.append(choiceButton('Retry the last choice', () => go(retry(progress))));

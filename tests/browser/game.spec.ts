@@ -203,6 +203,11 @@ test('follows the direction arrow to an off-screen map on a narrow screen', asyn
 
 test('talks to No-name and follows the lantern trail to the keep', async ({ page }) => {
   await open(page, '?scene=48');
+  const chapter = page.locator('#chapter');
+  await expect(chapter).toHaveClass(/\bscene-hud\b/);
+  const chapterBounds = (await chapter.boundingBox())!;
+  const promptBounds = (await page.locator('#interaction').boundingBox())!;
+  expect(chapterBounds.x + chapterBounds.width).toBeLessThan(promptBounds.x);
   const actions = page.locator('#actions');
   await actions.getByRole('button', { name: 'Walk to No-name', exact: true }).click();
   await actions.getByRole('button', { name: 'Speak to No-name', exact: true }).click();

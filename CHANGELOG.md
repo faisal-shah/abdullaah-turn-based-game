@@ -43,6 +43,8 @@
   distinct armored footsteps.
 - Let players talk to No-name by the campfire and follow a torchlit trail
   out of the camp toward the Black Keep.
+- Shrunk the chapter panel during exploration and spaced it away from the
+  interaction prompts so more of the scene stays visible.
 - Added deeper mountain scenery, layered skies and a wider outdoor camera.
 - Added clickable world markers and removed overlapping equipment from
   character models.
