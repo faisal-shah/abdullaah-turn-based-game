@@ -1,7 +1,7 @@
 import levels from './data/levels.json';
 
 export type LevelId = keyof typeof levels;
-export type Theme = 'dungeon' | 'library' | 'yard' | 'school' | 'castle' | 'wilds' | 'village' | 'battlefield' | 'keep' | 'enemy';
+export type Theme = 'dungeon' | 'library' | 'yard' | 'temple' | 'school' | 'castle' | 'tower' | 'wilds' | 'village' | 'battlefield' | 'keep' | 'enemy';
 export interface Point { x: number; z: number }
 export interface Tile extends Point { piece: string; row: number; col: number }
 export interface Level {
@@ -15,9 +15,9 @@ export interface Level {
 }
 
 export const tileSize = 2;
-export const pieces = '#agtbdsucfr^Hmwv!@.';
+export const pieces = '#agtbdsujcfr^Hmwvo!@.';
 export const levelIds = Object.keys(levels) as LevelId[];
-const solid = '#bdsucfr^Hmwv';
+const solid = '#bdsujcfr^Hmwvo';
 
 export function loadLevel(id: LevelId): Level {
   const { name, theme, map } = levels[id];
@@ -56,7 +56,7 @@ export function canOccupy(level: Level, { x, z }: Point, radius = .34): boolean 
   });
 }
 
-export function pathTo(level: Level, start: Point, destination: Point): Point[] {
+export function pathTo(level: Level, start: Point, destination: Point): Point[] | undefined {
   const grid = level.tiles.filter((tile) => canOccupy(level, tile));
   const nearest = grid.reduce((best, tile) => distance(tile, start) < distance(best, start) ? tile : best);
   const end = grid.reduce((best, tile) => distance(tile, destination) < distance(best, destination) ? tile : best);
@@ -75,5 +75,5 @@ export function pathTo(level: Level, start: Point, destination: Point): Point[] 
       todo.push(neighbor);
     }
   }
-  return [];
+  return undefined;
 }

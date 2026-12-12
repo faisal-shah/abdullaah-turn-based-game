@@ -60,6 +60,50 @@ test('falls back to playable story mode when WebGL is unavailable', async ({ pag
   await expect(page.getByRole('heading', { name: 'Silence' })).toBeVisible();
 });
 
+for (const [side, tool, destination] of [
+  ['left archway', 'Pull the lever', 'Slamming the door'],
+  ['right corridor', 'Read the journal', 'The journal'],
+]) {
+  test(`walks the ${side} and activates “${tool}” in 3D`, async ({ page }) => {
+    await open(page, '?scene=5');
+    await page.getByRole('button', { name: `Walk to ${side}` }).click();
+    await page.getByRole('button', { name: `Take ${side}` }).click();
+    await page.waitForFunction(() => window.__ready);
+    const approach = page.getByRole('button', { name: 'Walk to the marker' });
+    if (await approach.isVisible()) await approach.click();
+    await page.getByRole('button', { name: tool, exact: true }).click();
+    await expect(page.getByRole('heading', { name: destination, exact: true })).toBeVisible();
+  });
+}
+
+test('takes the map from the corpse room with the interact key', async ({ page }) => {
+  await open(page, '?scene=21');
+  await page.keyboard.press('KeyE');
+  await expect(page.locator('#actions').getByRole('button', { name: 'Take the map', exact: true })).toBeVisible();
+  await page.keyboard.press('KeyE');
+  await expect(page.getByRole('heading', { name: 'Taking the map' })).toBeVisible();
+});
+
+test('clicks to walk and plays footsteps with sound effects enabled', async ({ page }) => {
+  await page.addInitScript(() => {
+    const createOscillator = AudioContext.prototype.createOscillator;
+    let toneCount = 0;
+    AudioContext.prototype.createOscillator = function (this: AudioContext) {
+      document.documentElement.dataset.toneCount = String(++toneCount);
+      return createOscillator.call(this);
+    };
+  });
+  await open(page);
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Off', exact: true }).click();
+  await page.getByRole('button', { name: 'Close' }).click();
+  const heard = Number(await page.locator('html').getAttribute('data-tone-count'));
+  const place = (await page.locator('.viewport').boundingBox())!;
+  await page.mouse.click(place.x + place.width * .71, place.y + place.height * .5);
+  await expect(page.getByRole('button', { name: 'Speak to Imral', exact: true })).toBeVisible();
+  await expect.poll(async () => Number(await page.locator('html').getAttribute('data-tone-count'))).toBeGreaterThan(heard);
+});
+
 test('enters the training duel, enables choices after victory and exposes story mode', async ({ page }) => {
   await open(page, '?scene=7');
   const nextChoice = page.getByRole('button', { name: /Take the weapons and do what/ });
@@ -99,6 +143,15 @@ test('fits landscape phone controls and supports touch choices and movement', as
   await page.getByRole('button', { name: 'Practice sparring' }).tap();
   await expect(page.getByRole('button', { name: 'Parry', exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(844);
+  await open(page, '?scene=1');
+  const place = (await page.locator('.viewport').boundingBox())!;
+  const start = { x: place.x + place.width * .48, y: place.y + place.height * .55, id: 0 };
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [start] });
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ ...start, x: start.x + 52, y: start.y - 38 }] });
+  await expect(page.locator('#joystick')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Speak to Imral', exact: true })).toBeVisible();
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await expect(page.locator('#joystick')).toBeHidden();
   await open(page, '?scene=9');
   await page.getByRole('button', { name: 'Say "Combustion!"' }).tap();
   await expect(page.getByRole('heading', { name: '"Combustion!"' })).toBeVisible();

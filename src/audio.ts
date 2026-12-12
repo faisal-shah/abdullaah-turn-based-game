@@ -1,15 +1,34 @@
-type Sound = 'choice' | 'interact' | 'fire' | 'ripples' | 'strike' | 'parry' | 'hit' | 'finish';
+export type Sound = 'choice' | 'interact' | 'keys' | 'door' | 'paper' | 'fire' | 'ripples' | 'strike' | 'parry' | 'hit' | 'finish' | 'dodge' | 'windup' | 'stone-step' | 'earth-step';
+type Sweep = [from: number, to: number, volume: number, waveform: OscillatorType];
+type Noise = [frequency: number, volume: number, bandwidth?: number];
+interface Effect { duration: number; sweep?: Sweep; noise?: Noise }
 
-const notes: Record<Sound, [number, number, number]> = {
-  choice: [263, 197, .18], interact: [392, 523, .23], fire: [86, 37, .65],
-  ripples: [140, 650, .52], strike: [151, 64, .12], parry: [670, 410, .28],
-  hit: [93, 41, .24], finish: [196, 392, .45],
+const effects: Record<Sound, Effect> = {
+  choice: { duration: .11, sweep: [253, 166, .049, 'sine'], noise: [492, .036] },
+  interact: { duration: .15, sweep: [352, 493, .049, 'sine'] },
+  keys: { duration: .25, sweep: [1340, 980, .056, 'triangle'], noise: [1810, .071, 1.7] },
+  door: { duration: .33, sweep: [88, 52, .048, 'triangle'], noise: [335, .13, 2.4] },
+  paper: { duration: .20, noise: [1120, .093, 1.2] },
+  fire: { duration: .58, sweep: [98, 35, .082, 'triangle'], noise: [523, .21, .56] },
+  ripples: { duration: .48, sweep: [139, 594, .080, 'sine'], noise: [330, .14, 1.7] },
+  strike: { duration: .15, sweep: [156, 69, .055, 'triangle'], noise: [1530, .13, .8] },
+  parry: { duration: .23, sweep: [840, 650, .10, 'triangle'], noise: [2130, .16, 2.4] },
+  hit: { duration: .23, sweep: [85, 38, .097, 'sine'], noise: [317, .21, .88] },
+  finish: { duration: .27, sweep: [105, 43, .077, 'triangle'], noise: [561, .12, 1.2] },
+  dodge: { duration: .23, noise: [598, .15, .71] },
+  windup: { duration: .15, sweep: [95, 156, .064, 'triangle'] },
+  'stone-step': { duration: .078, sweep: [106, 58, .028, 'sine'], noise: [389, .11, 1.6] },
+  'earth-step': { duration: .10, sweep: [85, 49, .024, 'sine'], noise: [195, .12, .9] },
 };
 
 export class GameAudio {
   private context?: AudioContext;
   private bed?: GainNode;
+  private bedFilter?: BiquadFilterNode;
+  private noiseBuffer?: AudioBuffer;
   private enabled = false;
+  private ambienceActive = false;
+  private air = { open: false, fire: 0 };
 
   setEnabled(enabled: boolean): void {
     this.enabled = enabled;
@@ -27,28 +46,77 @@ export class GameAudio {
         wind.loop = true;
         this.bed = audio.createGain();
         this.bed.gain.value = 0;
-        wind.connect(this.bed).connect(audio.destination);
+        this.bedFilter = audio.createBiquadFilter();
+        this.bedFilter.type = 'lowpass';
+        wind.connect(this.bedFilter).connect(this.bed).connect(audio.destination);
         wind.start();
       }
-      this.bed.gain.setTargetAtTime(.23, audio.currentTime, .2);
+      this.updateAir();
     } catch { /* The game still works without Web Audio. */ }
+  }
+
+  ambience(open: boolean, fire: number): void {
+    if (open === this.air.open && Math.abs(fire - this.air.fire) < .06) return;
+    this.air = { open, fire };
+    this.updateAir();
+  }
+
+  setAmbienceActive(active: boolean): void {
+    if (active === this.ambienceActive) return;
+    this.ambienceActive = active;
+    this.updateAir();
+  }
+
+  private updateAir(): void {
+    if (!this.enabled || !this.context || !this.bed || !this.bedFilter) return;
+    const { open, fire } = this.air;
+    const time = this.context.currentTime;
+    const volume = open ? .29 : .15 + fire * .12;
+    this.bed.gain.setTargetAtTime(this.ambienceActive ? volume : 0, time, .19);
+    this.bedFilter.frequency.setTargetAtTime(open ? 350 : 160 + fire * 590, time, .19);
   }
 
   play(sound: Sound): void {
     const audio = this.context;
     if (!this.enabled || !audio || audio.state !== 'running') return;
+    const effect = effects[sound];
     const now = audio.currentTime;
-    const [from, to, duration] = notes[sound];
-    const oscillator = audio.createOscillator();
+    const { duration, sweep, noise } = effect;
+    if (sweep) {
+      const [from, to, level, waveform] = sweep;
+      const oscillator = audio.createOscillator();
+      oscillator.type = waveform;
+      oscillator.frequency.setValueAtTime(from, now);
+      oscillator.frequency.exponentialRampToValueAtTime(to, now + duration);
+      oscillator.connect(this.envelope(audio, level, duration));
+      oscillator.start(now);
+      oscillator.stop(now + duration + .01);
+    }
+    if (noise) {
+      if (!this.noiseBuffer) {
+        this.noiseBuffer = audio.createBuffer(1, audio.sampleRate, audio.sampleRate);
+        const values = this.noiseBuffer.getChannelData(0);
+        for (let i = 0; i < values.length; i++) values[i] = Math.random() * 2 - 1;
+      }
+      const [frequency, level, bandwidth = 1] = noise;
+      const source = audio.createBufferSource();
+      const filter = audio.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.value = frequency * (.92 + Math.random() * .16);
+      filter.Q.value = bandwidth;
+      source.buffer = this.noiseBuffer;
+      source.connect(filter).connect(this.envelope(audio, level, duration));
+      source.start(now, Math.random() * (1 - duration), duration);
+    }
+  }
+
+  private envelope(audio: AudioContext, level: number, duration: number): GainNode {
+    const now = audio.currentTime;
     const volume = audio.createGain();
-    oscillator.type = sound === 'hit' || sound === 'fire' ? 'triangle' : 'sine';
-    oscillator.frequency.setValueAtTime(from, now);
-    oscillator.frequency.exponentialRampToValueAtTime(to, now + duration);
     volume.gain.setValueAtTime(.0001, now);
-    volume.gain.exponentialRampToValueAtTime(.11, now + .025);
+    volume.gain.exponentialRampToValueAtTime(level, now + Math.min(.024, duration * .28));
     volume.gain.exponentialRampToValueAtTime(.0001, now + duration);
-    oscillator.connect(volume).connect(audio.destination);
-    oscillator.start();
-    oscillator.stop(now + duration + .01);
+    volume.connect(audio.destination);
+    return volume;
   }
 }

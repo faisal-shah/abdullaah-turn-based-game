@@ -1,9 +1,10 @@
 import './styles.css';
 import { choose, followLoop, getScene, loadProgress, memoryNotes, restart, retry, saveProgress, sceneOf, startProgress, totalEndings, type Progress } from './story';
-import { stages } from './scene-stage';
+import { requiresDuel, stages } from './scene-stage';
 import { loadLevel } from './levels';
 import { GameAudio } from './audio';
 import { choiceButton, element, renderBlock } from './ui';
+import { bindWorldPointer } from './touch';
 import type { World, WorldStatus } from './world';
 import type { DuelAction } from './combat';
 
@@ -91,7 +92,7 @@ function go(next: Progress): void {
 }
 
 function blocked(): boolean {
-  return !reading() && Boolean(stages[sceneOf(progress).id].encounter?.required) && !requiredDuelWon;
+  return !reading() && requiresDuel(stages[sceneOf(progress).id]) && !requiredDuelWon;
 }
 
 function animateChoice(next: Progress, label: string, delay: number): void {
@@ -116,12 +117,24 @@ function select(index: number): void {
   }
   if (scene.id === 2 && index === 0 && world && !reading()) {
     world.takeKeys();
-    audio.play('interact');
+    audio.play('keys');
     animateChoice(next, 'Picking up the keys…', 320);
     return;
   }
   audio.play('choice');
   go(next);
+}
+
+function chooseInWorld(index: number): void {
+  const { id } = sceneOf(progress);
+  const encounter = stages[id].encounter;
+  if (id !== 2 && encounter?.kind === 'choice' && !blocked() && !stagedChoice && !paused()) {
+    const next = choose(progress, index);
+    if (next !== progress) {
+      audio.play(id === 10 || id === 11 ? 'door' : 'paper');
+      animateChoice(next, encounter.label, 350);
+    }
+  } else select(index);
 }
 
 function renderChoices(): void {
@@ -170,9 +183,10 @@ function renderInteraction(): void {
   objective.textContent = stagedChoice ? stagedChoice
     : !world ? 'Loading the 3D world…'
     : status.label;
-  if (!stagedChoice && (status.mode === 'near' || status.mode === 'lost')) objective.textContent = '';
+  if (!stagedChoice && (status.mode === 'near' || status.mode === 'lost' || (status.mode === 'exits' && status.nearest))) objective.textContent = '';
   objective.hidden = !objective.textContent;
   interaction.classList.toggle('danger', status.mode === 'duel' && status.danger);
+  interaction.classList.toggle('parry-time', status.mode === 'duel' && status.parryCue);
   stageState.replaceChildren();
   if ('duel' in status) {
     const health = document.createElement('span');
@@ -186,7 +200,7 @@ function renderInteraction(): void {
     stageState.append(health, enemy);
   }
   if (stage.fatal) stageState.textContent = '';
-  const mode = stagedChoice ? 'staged' : `${status.mode}:${status.mode === 'near' ? status.label : ''}`;
+  const mode = stagedChoice ? 'staged' : `${status.mode}:${status.mode === 'near' || status.mode === 'exits' ? status.label : ''}`;
   if (mode === actionMode) return;
   actionMode = mode;
   actions.replaceChildren();
@@ -195,6 +209,12 @@ function renderInteraction(): void {
     actions.append(actionButton('Walk to the marker', 'E', () => world?.interact()));
   } else if (status.mode === 'near' || status.mode === 'lost') {
     actions.append(actionButton(status.mode === 'lost' ? 'Retry duel' : status.label, 'E', () => world?.interact()));
+  } else if (status.mode === 'exits') {
+    for (const exit of status.exits) {
+      const nearby = status.nearest === exit;
+      const label = nearby ? `Take ${exit.label.toLowerCase()}` : `Walk to ${exit.label.toLowerCase()}`;
+      actions.append(actionButton(label, nearby ? 'E' : null, () => world?.interact(exit)));
+    }
   }
   if (sceneOf(progress).id === 2 && progress.memories.includes(9) && (status.mode === 'away' || status.mode === 'near' || status.mode === 'interacted')) {
     actions.append(actionButton('Ripples!', null, () => {
@@ -216,7 +236,7 @@ function acceptWorldStatus(status: WorldStatus): void {
   worldStatus = status;
   if (status.mode === 'won' && !requiredDuelWon) {
     requiredDuelWon = true;
-    if (stages[sceneOf(progress).id].encounter?.required) renderChoices();
+    if (requiresDuel(stages[sceneOf(progress).id])) renderChoices();
   }
   renderInteraction();
 }
@@ -256,11 +276,13 @@ function applyView(): void {
   renderChoices();
   if (!showWorld) {
     world?.setVisible(false);
+    audio.setAmbienceActive(false);
     window.__ready = true;
     return;
   }
   if (world) {
     world.setVisible(true);
+    audio.setAmbienceActive(!document.hidden);
     world.setPaused(paused());
     const id = sceneOf(progress).id;
     if (displayedStage !== id) { displayedStage = id; enterWorld(); }
@@ -270,7 +292,8 @@ function applyView(): void {
   window.__ready = false;
   renderInteraction();
   creatingWorld = import('./world').then(({ World }) => World.create(viewport, {
-    status: acceptWorldStatus, sound: (event) => audio.play(event), unavailable: worldFailed,
+    status: acceptWorldStatus, choice: chooseInWorld, sound: (event) => audio.play(event),
+    ambient: (outdoors, fire) => audio.ambience(outdoors, fire), unavailable: worldFailed,
   })).then((created) => {
     world = created;
     world.setQuality(preferences.low);
@@ -387,7 +410,15 @@ document.addEventListener('keydown', (event) => {
 });
 document.addEventListener('keyup', (event) => world?.input(event.code, false));
 window.addEventListener('blur', () => world?.clearInput());
-document.addEventListener('visibilitychange', () => { if (document.hidden) world?.clearInput(); });
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) world?.clearInput();
+  audio.setAmbienceActive(Boolean(world) && !reading() && !document.hidden);
+});
+
+bindWorldPointer(viewport, element('joystick'), {
+  walk: (x, y) => world?.walkAt(x, y),
+  steer: (x, z) => world?.steer(x, z),
+});
 
 function indicateOverflow(): void {
   const more = scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight > 14;

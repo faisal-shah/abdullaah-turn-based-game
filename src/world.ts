@@ -1,18 +1,22 @@
 import * as THREE from 'three';
-import { act, advanceDuel, beginDuel, isFinished, isTelegraphing, strikeRange, type Duel, type DuelAction, type DuelFeedback } from './combat';
+import { act, advanceDuel, beginDuel, isFinished, isTelegraphing, parryDuration, strikeRange, type Duel, type DuelAction, type DuelFeedback } from './combat';
 import { distance, canOccupy, loadLevel, pathTo, type Level, type Point } from './levels';
 import { Actor, loadProps } from './models';
 import { LevelArt } from './level-art';
-import type { SceneStage } from './scene-stage';
+import type { SceneStage, WorldExit } from './scene-stage';
 import type { AnimationName } from './animation-names';
+import type { Sound } from './audio';
 
 export type WorldStatus =
   | { mode: 'quiet' | 'away' | 'near' | 'interacted'; label: string }
-  | { mode: 'duel' | 'won' | 'lost'; label: string; duel: Duel; danger: boolean };
+  | { mode: 'exits'; label: string; exits: readonly WorldExit[]; nearest?: WorldExit }
+  | { mode: 'duel' | 'won' | 'lost'; label: string; duel: Duel; danger: boolean; parryCue: boolean };
 
 interface WorldEvents {
   status: (status: WorldStatus) => void;
-  sound: (event: 'interact' | 'strike' | 'parry' | 'hit' | 'finish') => void;
+  choice: (index: number) => void;
+  sound: (event: Sound) => void;
+  ambient: (outdoors: boolean, fire: number) => void;
   unavailable: () => void;
 }
 
@@ -24,11 +28,13 @@ const feedback: Record<DuelFeedback, string> = {
 };
 
 const strikes: AnimationName[] = ['strike', 'thrust', 'sweep'];
-const imralScenes = new Set([1, 3, 4, 6, 8, 11, 13, 14, 16, 24, 28, 29, 30, 38]);
+const imralScenes = new Set([1, 3, 4, 6, 8, 11, 13, 14, 16, 24, 28, 30, 38]);
 const movement = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowLeft', 'ArrowDown', 'ArrowRight', 'ShiftLeft', 'ShiftRight']);
 const cameraOffset = new THREE.Vector3(5.6, 7.5, 10.3);
 const right = new THREE.Vector2(cameraOffset.z, -cameraOffset.x).normalize();
 const down = new THREE.Vector2(cameraOffset.x, cameraOffset.z).normalize();
+const encounterRange = 2.75;
+const exitRange = 1.45;
 
 export class World {
   private readonly scene = new THREE.Scene();
@@ -37,7 +43,11 @@ export class World {
   private readonly hemisphere = new THREE.HemisphereLight(0xb3d1d7, 0x726052, 2.1);
   private readonly sunlight = new THREE.DirectionalLight(0xdce5dc, 2.3);
   private readonly keys = new Set<string>();
+  private readonly touch = new THREE.Vector2();
+  private readonly picker = new THREE.Raycaster();
+  private readonly floor = new THREE.Plane(new THREE.Vector3(0, 1, 0));
   private route: Point[] = [];
+  private approach?: { point: Point; range: number };
   private readonly target = new THREE.Vector3();
   private readonly nextTarget = new THREE.Vector3();
   private readonly reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -57,6 +67,9 @@ export class World {
   private shown = true;
   private low = false;
   private lastStatus = '';
+  private lastWarning = false;
+  private nextFootstep = 0;
+  private nextAmbientCheck = 0;
 
   private constructor(private readonly host: HTMLElement, private readonly player: Actor, private readonly events: WorldEvents, context: WebGL2RenderingContext) {
     this.renderer = new THREE.WebGLRenderer({ canvas: context.canvas as HTMLCanvasElement, context });
@@ -92,6 +105,9 @@ export class World {
     this.stageId = sceneId;
     this.interacted = false;
     this.route = [];
+    this.approach = undefined;
+    this.lastWarning = false;
+    this.nextAmbientCheck = this.time;
     this.duel = undefined;
     this.lastStatus = '';
     this.art?.dispose();
@@ -103,7 +119,7 @@ export class World {
     this.art = new LevelArt(this.level, stage, sceneId);
     this.scene.add(this.art.object);
     this.scene.background = this.art.background;
-    this.scene.fog = new THREE.FogExp2(this.art.background, ['yard', 'wilds', 'village', 'battlefield'].includes(this.level.theme) ? .029 : .046);
+    this.scene.fog = new THREE.FogExp2(this.art.background, this.art.outdoors ? .029 : .046);
     this.hemisphere.color.copy(this.art.light);
     this.player.reset();
     this.player.showBlades([7, 8, 15, 16, 17, 24, 29, 30, 39, 41, 42, 44, 45, 46, 48].includes(sceneId));
@@ -118,11 +134,11 @@ export class World {
     if (change !== this.change) { opponent.dispose(); return; }
     opponent.object.position.set(focus.x, 0, focus.z);
     opponent.object.rotation.y = Math.atan2(spawn.x - focus.x, spawn.z - focus.z);
-    if (stage.character === 'skeleton' && [12, 21, 25].includes(sceneId)) opponent.animate('fall', true);
+    if (stage.character === 'skeleton' && [12, 21, 25].includes(sceneId)) opponent.poseFallen();
     if (sceneId === 40) opponent.style('ghost');
     if (sceneId === 36) opponent.style('demon');
     if (sceneId === 42 || sceneId === 46) opponent.style('warden');
-    if (sceneId === 42) opponent.animate('fall', true);
+    if (sceneId === 42) opponent.poseFallen();
     this.opponent = opponent;
     this.scene.add(opponent.object);
     if (sceneId === 37) {
@@ -164,40 +180,103 @@ export class World {
   input(code: string, pressed: boolean): boolean {
     if (!movement.has(code)) return false;
     if (pressed && (this.paused || !this.shown)) return false;
-    if (pressed) { this.keys.add(code); if (!code.startsWith('Shift')) this.route = []; }
+    if (pressed) { this.keys.add(code); if (!code.startsWith('Shift')) this.stopWalking(); }
     else this.keys.delete(code);
     return true;
   }
 
-  clearInput(): void { this.keys.clear(); this.route = []; }
+  private stopWalking(): void { this.route = []; this.approach = undefined; }
 
-  private encounterDistance(): number {
-    return this.level ? distance(this.player.object.position, this.opponent?.object.position ?? this.level.focus) : Infinity;
+  clearInput(): void { this.keys.clear(); this.stopWalking(); this.touch.set(0, 0); }
+
+  steer(x: number, z: number): void {
+    if (this.paused || !this.shown) return;
+    this.touch.set(x, z);
+    if (x || z) this.stopWalking();
   }
 
-  interact(): void {
+  walkAt(clientX: number, clientY: number): void {
+    if (!this.level || this.paused || !this.shown || this.stage?.fatal || this.duel?.health === 0) return;
+    const frame = this.host.getBoundingClientRect();
+    const x = (clientX - frame.left) / frame.width * 2 - 1;
+    const y = 1 - (clientY - frame.top) / frame.height * 2;
+    this.camera.updateMatrixWorld();
+    this.picker.setFromCamera(new THREE.Vector2(x, y), this.camera);
+    const destination = this.picker.ray.intersectPlane(this.floor, new THREE.Vector3());
+    if (!destination || Math.abs(destination.x) > this.level.width / 2 || Math.abs(destination.z) > this.level.depth / 2) return;
+    const route = pathTo(this.level, this.player.object.position, destination);
+    if (!route) return;
+    if (canOccupy(this.level, destination)) route.push(destination);
+    this.route = route;
+    this.approach = undefined;
+  }
+
+  private encounterPoint(): Point | undefined {
     const encounter = this.stage?.encounter;
-    if (!encounter || encounter.kind === 'spell' || this.interacted || this.paused || !this.shown) return;
+    if (encounter && 'point' in encounter && encounter.point) return encounter.point;
+    return this.opponent?.object.position ?? this.level?.focus;
+  }
+
+  private encounterDistance(): number {
+    const point = this.encounterPoint();
+    return point ? distance(this.player.object.position, point) : Infinity;
+  }
+
+  private closestExit(): WorldExit | undefined {
+    const position = this.player.object.position;
+    return this.stage?.exits?.reduce<WorldExit | undefined>((closest, exit) =>
+      !closest || distance(position, exit.point) < distance(position, closest.point) ? exit : closest, undefined);
+  }
+
+  private walkToMarker(point: Point, range: number): void {
+    if (!this.level) return;
+    const route = pathTo(this.level, this.player.object.position, point);
+    if (!route) return;
+    if (canOccupy(this.level, point)) route.push(point);
+    this.route = route;
+    this.approach = { point, range };
+  }
+
+  interact(selectedExit?: WorldExit): void {
+    if (this.interacted || this.paused || !this.shown) return;
+    const exit = selectedExit ?? this.closestExit();
+    if (exit && this.stage?.exits?.includes(exit)) {
+      if (distance(this.player.object.position, exit.point) > exitRange) this.walkToMarker(exit.point, exitRange);
+      else { this.stopWalking(); this.events.choice(exit.choice); }
+      return;
+    }
+    const encounter = this.stage?.encounter;
+    const point = this.encounterPoint();
+    if (!encounter || encounter.kind === 'spell' || !point) return;
     if (encounter.kind === 'duel' && this.duel?.health === 0) {
       this.opponent?.reset();
       this.player.reset();
       this.duel = undefined;
     }
     if (this.duel) return;
-    if (this.encounterDistance() > 2.75 && this.level) {
-      this.route = pathTo(this.level, this.player.object.position, this.opponent?.object.position ?? this.level.focus);
+    if (this.encounterDistance() > encounterRange) {
+      this.walkToMarker(point, encounterRange);
       return;
     }
-    this.route = [];
+    this.stopWalking();
     if (encounter.kind === 'duel') {
       if (!this.opponent) return;
       const enemyHealth = this.stageId === 7 ? 4 : this.stageId === 44 ? 7 : 5;
       this.duel = beginDuel(this.time, enemyHealth);
     } else {
+      if (encounter.kind === 'interact' && !encounter.point && this.opponent) {
+        const figure = this.opponent.object;
+        const player = this.player.object.position;
+        figure.rotation.y = Math.atan2(player.x - figure.position.x, player.z - figure.position.z);
+        this.opponent.animate('interact', true);
+      }
+      const player = this.player.object;
+      player.rotation.y = Math.atan2(point.x - player.position.x, point.z - player.position.z);
       this.player.animate('interact', true);
       this.interacted = true;
     }
-    this.events.sound('interact');
+    if (encounter.kind === 'choice') this.events.choice(encounter.choice);
+    else this.events.sound('interact');
     this.publish();
   }
 
@@ -212,7 +291,7 @@ export class World {
     this.player.animate('spell', true);
     this.art.pullKey(this.player.object.position, this.time);
     this.interacted = true;
-    this.route = [];
+    this.stopWalking();
     this.publish();
     return true;
   }
@@ -220,7 +299,7 @@ export class World {
   takeKeys(): void {
     this.player.animate('interact', true);
     this.art?.collectKey();
-    this.route = [];
+    this.stopWalking();
   }
 
   duelAction(action: DuelAction): void {
@@ -234,7 +313,7 @@ export class World {
     if (action === 'dodge') this.move(p.position, Math.sin(p.rotation.y) * -.55, Math.cos(p.rotation.y) * -.55);
     const animation = action === 'strike' ? (previous.heavy ? 'heavy' : strikes[(this.duel.combo + 2) % 3]) : action;
     this.player.animate(animation, true);
-    if (action === 'strike') this.events.sound('strike');
+    if (action !== 'parry') this.events.sound(action);
     if (this.duel.feedback === 'finish') {
       this.opponent.animate('fall', true);
       this.events.sound('finish');
@@ -247,15 +326,21 @@ export class World {
     let status: WorldStatus = { mode: 'quiet', label: '' };
     if (this.duel) {
       const danger = isTelegraphing(this.duel, this.time);
+      const parryCue = danger && this.duel.nextAttack - this.time <= parryDuration * .83;
       status = {
         mode: this.duel.health === 0 ? 'lost' : this.duel.enemyHealth === 0 ? 'won' : 'duel',
-        label: danger ? 'Incoming strike!' : feedback[this.duel.feedback], duel: this.duel, danger,
+        label: parryCue ? 'Parry now!' : danger ? 'Incoming strike!' : feedback[this.duel.feedback], duel: this.duel, danger, parryCue,
       };
-    } else if (encounter?.kind === 'spell') {
-      status = { mode: 'quiet', label: '' };
-    } else if (encounter) {
-      status = this.interacted ? { mode: 'interacted', label: encounter.result ?? '' }
-        : { mode: this.encounterDistance() <= 2.75 && (encounter.kind !== 'duel' || this.opponent) ? 'near' : 'away', label: encounter.label };
+      if (danger && !this.lastWarning) this.events.sound('windup');
+      this.lastWarning = danger;
+    } else if (this.stage?.exits?.length) {
+      const exit = this.closestExit();
+      const nearest = exit && distance(this.player.object.position, exit.point) <= exitRange ? exit : undefined;
+      this.art?.showNearbyExit(this.stage.exits.findIndex((candidate) => candidate === nearest));
+      status = { mode: 'exits', label: nearest?.label ?? 'Choose a passage', exits: this.stage.exits, nearest };
+    } else if (encounter && encounter.kind !== 'spell') {
+      status = this.interacted ? { mode: 'interacted', label: encounter.kind === 'interact' ? encounter.result : '' }
+        : { mode: this.encounterDistance() <= encounterRange && (encounter.kind !== 'duel' || this.opponent) ? 'near' : 'away', label: encounter.label };
     }
     const key = `${status.mode}:${status.label}:${'duel' in status ? `${status.duel.health}:${status.duel.enemyHealth}` : ''}`;
     if (key === this.lastStatus) return;
@@ -263,10 +348,13 @@ export class World {
     this.events.status(status);
   }
 
-  private move(position: THREE.Vector3, dx: number, dz: number): void {
-    if (!this.level) return;
+  private move(position: THREE.Vector3, dx: number, dz: number): boolean {
+    if (!this.level) return false;
+    const x = position.x;
+    const z = position.z;
     if (canOccupy(this.level, { x: position.x + dx, z: position.z })) position.x += dx;
     if (canOccupy(this.level, { x: position.x, z: position.z + dz })) position.z += dz;
+    return Math.abs(position.x - x) + Math.abs(position.z - z) > .001;
   }
 
   private followCamera(fraction: number): void {
@@ -284,9 +372,14 @@ export class World {
     const z = Number(this.keys.has('KeyS') || this.keys.has('ArrowDown')) - Number(this.keys.has('KeyW') || this.keys.has('ArrowUp'));
     const player = this.player.object;
     const direction = new THREE.Vector2();
+    let throttle = 1;
     if (x || z) direction.addScaledVector(right, x).addScaledVector(down, z);
+    else if (this.touch.lengthSq() > 0) {
+      direction.addScaledVector(right, this.touch.x).addScaledVector(down, this.touch.y);
+      throttle = this.touch.length();
+    }
     else if (this.route.length) {
-      if (this.encounterDistance() <= 2.4) this.route = [];
+      if (this.approach && distance(player.position, this.approach.point) <= this.approach.range - .15) this.stopWalking();
       else if (distance(player.position, this.route[0]) < .18) this.route.shift();
       const point = this.route[0];
       if (point) direction.set(point.x - player.position.x, point.z - player.position.z);
@@ -294,10 +387,19 @@ export class World {
     if (!direction.lengthSq()) { this.player.animate('idle'); return; }
     direction.normalize();
     const sprint = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
-    const speed = (sprint ? 5.5 : 3.4) * delta;
-    this.move(player.position, direction.x * speed, direction.y * speed);
+    const speed = (sprint ? 5.5 : 3.4) * delta * throttle;
+    const moved = this.move(player.position, direction.x * speed, direction.y * speed);
     player.rotation.y = Math.atan2(direction.x, direction.y);
+    if (!moved) {
+      if (delta > 0) this.stopWalking();
+      this.player.animate('idle');
+      return;
+    }
     this.player.animate(sprint ? 'run' : 'walk');
+    if (this.time >= this.nextFootstep) {
+      this.nextFootstep = this.time + (sprint ? .255 : .37) / Math.max(throttle, .42);
+      this.events.sound(this.art?.outdoors ? 'earth-step' : 'stone-step');
+    }
   }
 
   private updateDuel(delta: number): void {
@@ -332,11 +434,16 @@ export class World {
     this.player.update(delta);
     this.opponent?.update(delta);
     this.companion?.update(delta);
+    if (this.time >= this.nextAmbientCheck) {
+      this.nextAmbientCheck = this.time + .25;
+      this.events.ambient(this.art.outdoors, this.art.nearbyFire(this.player.object.position));
+    }
     const active = Boolean(this.duel && !isFinished(this.duel));
     const danger = Boolean(this.duel && isTelegraphing(this.duel, this.time));
     const marker = Boolean(this.stage?.encounter && this.stage.encounter.kind !== 'spell' && !this.interacted && (!this.duel || active));
-    this.art.setFocus(this.opponent?.object.position ?? this.level.focus);
-    this.art.update(this.time, this.reduced.matches, marker, this.encounterDistance() <= 2.75, danger);
+    this.art.setFocus(this.encounterPoint() ?? this.level.focus);
+    this.art.setDestination(this.approach ? undefined : this.route.at(-1));
+    this.art.update(this.time, this.reduced.matches, marker, this.encounterDistance() <= encounterRange, danger);
     this.followCamera(this.reduced.matches ? 1 : 1 - Math.exp(-delta * 4));
     this.publish();
     this.renderer.render(this.scene, this.camera);

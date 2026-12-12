@@ -12,8 +12,10 @@ const themes: Record<Theme, { background: number; floor: number; wall: number; l
   dungeon: { background: 0x172a2b, floor: 0x9baca8, wall: 0x8aaba8, light: 0x9dc8d3 },
   library: { background: 0x302722, floor: 0xc4a487, wall: 0xb8a694, light: 0xdab293 },
   yard: { background: 0x293d30, floor: 0x576645, wall: 0xabb48b, light: 0xe4cf9e, outdoors: true },
+  temple: { background: 0x323045, floor: 0x9d93a7, wall: 0x9b91ac, light: 0xc6b6ed },
   school: { background: 0x252f42, floor: 0x9aaac5, wall: 0xa1aeca, light: 0xbdd2ff },
   castle: { background: 0x293440, floor: 0xaeadbd, wall: 0xaab2c4, light: 0xb8cbdb },
+  tower: { background: 0x56647d, floor: 0xa4a5bc, wall: 0xa4a5bc, light: 0xddd5ff, outdoors: true },
   wilds: { background: 0x48362a, floor: 0x885f44, wall: 0xba9766, light: 0xffd395, outdoors: true },
   village: { background: 0x4b3c2b, floor: 0x766444, wall: 0xcfaa76, light: 0xffd4a0, outdoors: true },
   battlefield: { background: 0x354142, floor: 0x59635c, wall: 0x8a9a9d, light: 0xc1d4e4, outdoors: true },
@@ -58,12 +60,15 @@ export class LevelArt {
   readonly object = new THREE.Group();
   readonly background: THREE.Color;
   readonly light: THREE.Color;
+  readonly outdoors: boolean;
   private readonly resources: Array<{ dispose: () => void }> = [];
   private readonly batches = new Map<THREE.Mesh | THREE.BufferGeometry, Batch>();
   private readonly torches: Torch[] = [];
   private readonly marker: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>;
+  private readonly destination: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>;
   private readonly sparks: THREE.Points;
   private readonly spells: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>[] = [];
+  private readonly exits: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>[] = [];
   private readonly key?: THREE.Group;
   private readonly magicTarget?: THREE.Group;
   private readonly magicBase: THREE.Vector3;
@@ -75,6 +80,7 @@ export class LevelArt {
 
   constructor(level: Level, stage: SceneStage, sceneId: number) {
     const style = themes[level.theme];
+    this.outdoors = Boolean(style.outdoors);
     this.focus = level.focus;
     this.magicBase = new THREE.Vector3(level.focus.x + 1.12, .07, level.focus.z + .45);
     this.background = new THREE.Color(style.background);
@@ -85,13 +91,22 @@ export class LevelArt {
         this.resources.push(layer.geometry, layer.material);
         if (layer instanceof THREE.InstancedMesh) this.resources.push(layer);
       }
-    } else this.shape(box, 0, -.55, 0, level.width, 1.1, level.depth, 0x303b37);
-    for (const tile of level.tiles) this.tile(tile, level, style);
+    }
+    if (!style.outdoors || level.theme === 'tower') this.shape(box, 0, -.55, 0, level.width, 1.1, level.depth, 0x303b37);
+    for (const tile of level.tiles) {
+      const divider = stage.level === 'corridors' && tile.x === 0 && (tile.row === 1 || tile.row === 2);
+      this.tile(tile, level, style, divider);
+    }
     if (stage.level === 'cell') this.model('chest', -5.7, 0, -.8, .67, .67, .67, .24);
 
-    if (level.theme === 'yard') this.ballista(-4.4, -2.4);
+    if (stage.level === 'yard') this.ballista(-4.4, -2.4);
+    if (stage.level === 'temple-trail') this.templeGate(0, -6);
+    if (stage.level === 'temple') this.templeInlay(level.focus);
+    if (stage.level === 'guild-tower') this.canopy(0, -4.8);
+    if (stage.level === 'arena') this.arena(level.focus);
     if (level.theme === 'library') this.trolley(-2.45, .78);
-    if ([12, 25, 44].includes(sceneId)) this.openBook(level.focus.x, .088, level.focus.z + .72);
+    if (stage.level === 'dead-end') this.tallyMarks(-2, -5.44);
+    if (sceneId === 44) this.openBook(level.focus.x, .088, level.focus.z + .72);
     if ([21, 35].includes(sceneId)) this.parchment(level.focus.x, .068, level.focus.z + .58);
     if (sceneId === 2) {
       this.key = propModel('key').clone();
@@ -114,6 +129,9 @@ export class LevelArt {
 
     this.marker = this.ring(.52, .59, 0xe9c176, level.focus);
     this.marker.visible = Boolean(stage.encounter && stage.encounter.kind !== 'spell');
+    this.destination = this.ring(.18, .23, 0xf0dfb1, level.spawn);
+    this.destination.visible = false;
+    for (const exit of stage.exits ?? []) this.exits.push(this.ring(.54, .63, 0xf1c77b, exit.point));
     const positions = new Float32Array(42 * 3);
     for (let i = 0; i < positions.length; i += 3) {
       const seed = i / 3;
@@ -161,11 +179,11 @@ export class LevelArt {
     this.instance(geometry, geometry, simple, matrix(x, y, z, sx, sy, sz, angle), color);
   }
 
-  private tile(tile: Tile, level: Level, style: typeof themes[Theme]): void {
+  private tile(tile: Tile, level: Level, style: typeof themes[Theme], cutaway: boolean): void {
     const { x, z, row, col, piece } = tile;
     const seed = Math.abs(Math.sin(row * 127.1 + col * 61.78));
     const varied = new THREE.Color(style.floor).multiplyScalar(.83 + seed * .27).getHex();
-    if (style.outdoors) {
+    if (style.outdoors && level.theme !== 'tower') {
       if (seed > .4 && piece === '.') this.shape(rock, x + .51, .05, z + .63, .23, .09, .15, varied, seed * 5);
     } else this.model('floor', x, 0, z, 1, 1, 1, Math.floor(seed * 4) * Math.PI / 2, varied);
 
@@ -174,7 +192,7 @@ export class LevelArt {
       const side = (col === 0 || col === level.width / tileSize - 1) && row > 0 && row < level.depth / tileSize - 1;
       const angle = side ? Math.PI / 2 : 0;
       const asset = piece === 'a' ? 'arch' : piece === 'g' ? 'grate' : 'wall';
-      const height = edge ? .21 : style.outdoors ? .72 : 1.02;
+      const height = cutaway ? .32 : level.theme === 'tower' ? .36 : edge ? .21 : style.outdoors ? .72 : 1.02;
       this.model(asset, x, 0, z, .5, height, 1, angle, style.wall);
       if (piece === 'f') this.model('banner', x, 2.2, z + .55, .74);
       if (piece === 't') this.torch(x, 2.18, z + .49, true);
@@ -186,6 +204,7 @@ export class LevelArt {
     if (piece === 'd') this.model('bed', x, 0, z, .58, .58, .58, Math.PI / 2);
     if (piece === 's') this.bookshelf(x, z, row === 0 ? 0 : col < 3 ? Math.PI / 2 : -Math.PI / 2, style.wall);
     if (piece === 'u') this.model('table', x, 0, z, .83);
+    if (piece === 'j') this.journalTable(x, z);
     if (piece === 'r' && !style.outdoors) this.model('crate', x, 0, z, .67);
     if (piece === 'r' && style.outdoors) this.shape(rock, x, .24, z, .73, .6, .52, stone, seed * 3);
     if (piece === 'c') this.model('column', x, 0, z, 1, 2.7, 1, 0, style.wall);
@@ -194,6 +213,7 @@ export class LevelArt {
     if (piece === 'm') this.market(x, z);
     if (piece === 'w') this.well(x, z);
     if (piece === 'v') this.vat(x, z);
+    if (piece === 'o') this.burialSlab(x, z, seed);
     if (piece === 'g') {
       this.shape(box, x, .53, z, .65, .95, .28, 0x6d7d78, seed * 2);
       this.shape(rock, x, .99, z, .35, .22, .17, 0x6d7d78, seed * 2);
@@ -325,6 +345,29 @@ export class LevelArt {
     }
   }
 
+  private journalTable(x: number, z: number): void {
+    this.shape(box, x, .76, z, 1.29, .14, 1.07, wood);
+    for (const side of [-1, 1]) {
+      for (const end of [-1, 1]) this.shape(box, x + side * .49, .36, z + end * .39, .15, .72, .15, wood);
+    }
+    this.openBook(x + .10, .845, z + .15);
+    this.shape(cylinder, x - .33, .85, z - .30, .16, .038, .16, 0x7f887d);
+    this.shape(box, x + .23, .85, z - .31, .055, .037, .27, iron, -.39);
+  }
+
+  private tallyMarks(x: number, z: number): void {
+    for (let row = 0; row < 6; row++) {
+      for (let group = 0; group < 6; group++) {
+        const start = x + group * .29 - .77 + Math.sin(row * 2.9 + group) * .042;
+        const y = 1.97 - row * .18;
+        for (let mark = 0; mark < 4; mark++) {
+          this.shape(box, start + mark * .048, y, z, .014, .11, .016, 0x404548);
+        }
+        this.shape(box, start + .071, y, z + .004, .20, .012, .018, 0x53504e);
+      }
+    }
+  }
+
   private parchment(x: number, y: number, z: number): void {
     this.shape(box, x, y, z, .51, .03, .69, 0xc5a36e);
     this.shape(box, x - .08, y + .021, z - .05, .027, .006, .34, 0x7a5e3e, -.28);
@@ -354,6 +397,55 @@ export class LevelArt {
     this.shape(box, x - .53, .86, z - .57, 1.23, .13, .21, wood, .42);
     this.shape(box, x + .58, .86, z - .57, 1.23, .13, .21, wood, -.42);
     this.shape(box, x, .91, z - .36, 2.12, .025, .025, iron);
+  }
+
+  private arena({ x, z }: Point): void {
+    this.shape(cylinder, x, .025, z, 2.94, .12, 2.94, 0x6f6354);
+    this.shape(cylinder, x, .094, z, 2.64, .032, 2.64, 0x947f60);
+    for (const side of [-1, 1]) {
+      for (const row of [0, 1, 2]) {
+        this.shape(box, x + side * (4.7 + row * .49), .25 + row * .22, z - .6, .60, .48 + row * .44, 4.6, 0x59636b);
+      }
+    }
+  }
+
+  private templeGate(x: number, z: number): void {
+    for (const side of [-1, 1]) {
+      this.model('column', x + side * 1.29, 0, z, .95, 2.4, .95, 0, 0xa49ca5);
+      this.shape(box, x + side * 1.29, 2.92, z, .77, .20, .69, 0x76698a);
+    }
+    this.shape(box, x, 3.13, z, 3.21, .28, .58, 0x857592);
+    this.shape(box, x, 3.38, z, 3.52, .22, .76, 0xa397ad);
+  }
+
+  private templeInlay({ x, z }: Point): void {
+    this.ring(1.51, 1.55, 0xb39c72, { x, z });
+    this.ring(1.36, 1.38, 0x9e8e81, { x, z });
+    for (let i = 0; i < 8; i++) {
+      const angle = i * Math.PI / 4;
+      this.shape(box, x + Math.sin(angle) * 1.44, .065, z + Math.cos(angle) * 1.44, .15, .024, .12, 0x9b8778, angle);
+    }
+  }
+
+  private canopy(x: number, z: number): void {
+    for (const side of [-1, 1]) {
+      this.model('column', x + side * 3.1, 0, z + .66, 1, 2.55, 1, 0, 0xadadc9);
+      this.shape(box, x + side * 3.1, 3.05, z + .66, .58, .15, .58, 0x7c628d);
+    }
+    this.shape(box, x, 3.22, z + .48, 6.65, .19, .42, 0x6c5988);
+    const colors = [0x806794, 0xc9a57c, 0x7673a0, 0xc9a57c];
+    for (let i = 0; i < 12; i++) {
+      this.shape(box, x + (i - 5.5) * .53, 3.28, z - .64, .53, .062, 2.6, colors[i % colors.length]);
+    }
+  }
+
+  private burialSlab(x: number, z: number, seed: number): void {
+    const angle = .2 - seed * .43;
+    this.shape(box, x, .11, z, .81, .24, 1.66, 0x4e5351, angle);
+    this.shape(box, x, .25, z, .61, .084, 1.47, 0x705e55, angle);
+    this.shape(rock, x, .34, z - .43, .16, .12, .15, 0xb5a788);
+    this.shape(box, x - .065, .33, z + .15, .10, .055, .53, 0x9a917c, angle - .12);
+    this.shape(box, x + .075, .33, z + .15, .10, .055, .53, 0x9a917c, angle + .12);
   }
 
   private ring(inner: number, outer: number, color: number, point: Point, y = .063): THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial> {
@@ -466,7 +558,24 @@ export class LevelArt {
   }
 
   setFocus(focus: Point): void { this.focus = focus; }
+  showNearbyExit(index: number): void {
+    this.exits.forEach((ring, i) => {
+      ring.material.opacity = i === index ? .95 : .70;
+      ring.scale.setScalar(i === index ? 1.19 : 1);
+    });
+  }
+
+  setDestination(point?: Point): void {
+    this.destination.visible = Boolean(point);
+    if (point) this.destination.position.set(point.x, .08, point.z);
+  }
+
   collectKey(): void { this.key?.removeFromParent(); }
+
+  nearbyFire(point: Point): number {
+    const distance = this.torches.reduce((nearest, { flame }) => Math.min(nearest, Math.hypot(point.x - flame.position.x, point.z - flame.position.z)), 6);
+    return 1 - distance / 6;
+  }
 
   dispose(): void {
     this.object.removeFromParent();

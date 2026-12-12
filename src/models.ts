@@ -130,6 +130,13 @@ export class Actor {
     this.animate('idle');
   }
 
+  poseFallen(): void {
+    const fall = this.actions.get('fall');
+    if (!fall) return;
+    this.animate('fall', true);
+    this.update(fall.getClip().duration);
+  }
+
   animate(name: AnimationName, once = false): void {
     if (this.dead || (this.transient && !once)) return;
     const next = this.actions.get(name);

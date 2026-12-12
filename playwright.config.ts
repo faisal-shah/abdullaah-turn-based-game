@@ -11,7 +11,7 @@ export default defineConfig({
     screenshot: 'only-on-failure',
   },
   webServer: {
-    command: 'npm run preview -- --host 127.0.0.1 --port 4173 --strictPort --base /abdullaah-turn-based-game/',
+    command: 'npm run preview -- --host 127.0.0.1 --port 4173 --strictPort --bypass-lock --base /abdullaah-turn-based-game/',
     url: 'http://127.0.0.1:4173/abdullaah-turn-based-game/',
     reuseExistingServer: !process.env.CI,
   },

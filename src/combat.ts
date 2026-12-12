@@ -15,6 +15,7 @@ export interface Duel {
 }
 
 export const telegraphDuration = .64;
+export const parryDuration = .25;
 export const strikeRange = 2.1;
 
 export function beginDuel(now: number, enemyHealth = 5): Duel {
@@ -35,7 +36,7 @@ export function isTelegraphing(duel: Duel, now: number): boolean {
 
 export function act(duel: Duel, action: DuelAction, now: number, distance: number): Duel {
   if (isFinished(duel) || now < duel.actionAt) return duel;
-  if (action === 'parry') return { ...duel, parryUntil: now + .25, actionAt: now + .27, feedback: 'parry' };
+  if (action === 'parry') return { ...duel, parryUntil: now + parryDuration, actionAt: now + .27, feedback: 'parry' };
   if (action === 'dodge') return { ...duel, dodgeUntil: now + .36, actionAt: now + .38, feedback: 'dodge' };
   if (distance > strikeRange) return { ...duel, actionAt: now + .29, feedback: 'miss' };
   const combo = now - duel.lastStrike < .88 ? duel.combo % 3 + 1 : 1;

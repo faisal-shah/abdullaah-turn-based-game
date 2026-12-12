@@ -22,10 +22,11 @@ and their in-game uses are in `src/animation-names.ts`.
 
 | Location | Pieces and dressing |
 | --- | --- |
-| Cell block and forked corridors | KayKit walls, grate, arch, tile, bed, chest, barrels, torches and keyring |
+| Cell block, forked corridors and dead end | KayKit walls, grate, arch, tile, bed, chest, barrels, torches and keyring, with original tally marks and journal |
 | Library and school | KayKit shelves, tables, columns, torches and stone kit, with original bookcases, books and a wheeled lever |
-| Training yard and temple trail | KayKit arches and storage props, original trees and siege crossbow |
-| Castle and enemy castle | KayKit columns, banners, arches, torches and tables |
+| Training yard, temple trail and temple | KayKit arches and storage props, original trees, temple entrance and stone inlay, and siege crossbow |
+| Castle, arena, tower, banquet hall and enemy castle | KayKit columns, banners, arches, torches and tables, with an original arena ring, stands and tower canopy |
+| Corpse room | KayKit dungeon kit and skeleton, with original burial slabs and map |
 | Wilds and village | Original terrain, hills, skies, rocks, trees, houses, market stall and well, with KayKit tables and lanterns |
 | Battlefields and tombs | Original stones and headstones, KayKit arch and skeleton |
 | Black Keep | KayKit stone kit and columns, original vat, spirits and summoning circle |

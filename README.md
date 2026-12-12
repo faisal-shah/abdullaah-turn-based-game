@@ -2,7 +2,8 @@
 
 A choose-your-path adventure set in Morvane. Explore the low-poly 3D world,
 spar, and cast words of magic, then decide what happens next through Abdullaahâ€™s
-48-scene story. Progress, endings and settings save in the current browser.
+48-scene story. Explore 18 layouts, from the opening cell to the Black Keep.
+Progress, endings and settings save in the current browser.
 
 **[Play on GitHub Pages](https://faisal-shah.github.io/abdullaah-turn-based-game/)**
 
@@ -10,7 +11,7 @@ spar, and cast words of magic, then decide what happens next through Abdullaahâ€
 
 | Action | Keyboard | Touch |
 | --- | --- | --- |
-| Move | WASD or arrow keys | On-screen arrows |
+| Move | WASD, arrow keys, or click the ground | Tap the ground, drag in the world, or use the on-screen arrows |
 | Sprint | Hold Shift while moving | â€” |
 | Approach or interact | E | Tap the action next to the marker prompt |
 | Strike, parry, dodge | J, K, L | Tap the duel buttons |
@@ -19,6 +20,8 @@ spar, and cast words of magic, then decide what happens next through Abdullaahâ€
 Landscape keeps the world and choices side by side on phones. **Story mode** in Settings
 plays the whole script through choices alone and remains available when WebGL 2
 is unavailable. The journal keeps discovered endings when you retry or restart.
+Use the marked passages, lever, journal and map in the 3D world to make story
+choices as you explore.
 
 ## Run locally
 

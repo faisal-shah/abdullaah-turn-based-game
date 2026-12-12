@@ -8,6 +8,7 @@ const palettes: Partial<Record<Theme, Palette>> = {
   wilds: { ground: 0x8c614a, path: 0xa38058, horizon: 0xcd966a, sky: 0x604e53, clouds: 0xe3bf9b, hill: 0x725347 },
   village: { ground: 0x706243, path: 0xa59068, horizon: 0xe4a46a, sky: 0x716165, clouds: 0xf5c695, hill: 0x615347 },
   battlefield: { ground: 0x505855, path: 0x70726a, horizon: 0x778c94, sky: 0x353f56, clouds: 0xa5b3b2, hill: 0x3c4a4c },
+  tower: { ground: 0x5b6270, path: 0x9a91a1, horizon: 0xd59891, sky: 0x536b9d, clouds: 0xe3b8aa, hill: 0x655b7b },
 };
 
 function noise(x: number, z: number): number {
@@ -116,5 +117,6 @@ function ridge(palette: Palette): THREE.InstancedMesh<THREE.DodecahedronGeometry
 export function landscape(level: Level) {
   const palette = palettes[level.theme];
   if (!palette) return [];
-  return [backdrop(palette), terrain(level, palette), ridge(palette)];
+  const horizons = [backdrop(palette), ridge(palette)];
+  return level.theme === 'tower' ? horizons : [...horizons, terrain(level, palette)];
 }

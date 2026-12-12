@@ -1,51 +1,72 @@
-import type { LevelId } from './levels';
+import type { LevelId, Point } from './levels';
 
 export type Character = 'player' | 'mage' | 'guard' | 'hooded' | 'skeleton';
-type Encounter = { kind: 'interact' | 'duel' | 'spell'; label: string; result?: string; required?: boolean };
+type Encounter =
+  | { kind: 'interact'; label: string; result: string; point?: Point }
+  | { kind: 'duel'; label: string; required: boolean }
+  | { kind: 'spell'; label: string }
+  | { kind: 'choice'; label: string; choice: number; point?: Point };
+
+export interface WorldExit {
+  label: string;
+  point: Point;
+  choice: number;
+}
+
 export interface SceneStage {
   level: LevelId;
   location?: string;
   character?: Character;
   encounter?: Encounter;
+  exits?: readonly WorldExit[];
   effect?: 'fire' | 'ripples' | 'summon' | 'souls' | 'loop';
   fatal?: boolean;
 }
 
-const mage = (label: string, result: string): Encounter => ({ kind: 'interact', label, result });
+export function requiresDuel(stage: SceneStage): boolean {
+  return stage.encounter?.kind === 'duel' && stage.encounter.required;
+}
+
+const mage = (label: string, result: string, point?: Point): Encounter => ({ kind: 'interact', label, result, point });
 const duel = (label: string, required = false): Encounter => ({ kind: 'duel', label, required });
+const worldChoice = (label: string, choice: number, point?: Point): Encounter => ({ kind: 'choice', label, choice, point });
+const journalPoint = { x: -1, z: -1.3 };
 
 export const stages: Record<number, SceneStage> = {
   1: { level: 'cell', character: 'mage', encounter: mage('Speak to Imral', 'Imral waits for your answer.') },
-  2: { level: 'cell', encounter: mage('Inspect the keys', 'Imral has not noticed the keys.') },
+  2: { level: 'cell', encounter: worldChoice('Grab the keys', 0) },
   3: { level: 'cell', character: 'mage', encounter: mage('Speak to Imral', 'He asks you to prove yourself.') },
   4: { level: 'cell', character: 'mage', encounter: mage('Speak to Imral', 'He offers to teach you.') },
-  5: { level: 'corridors', location: 'The cell corridor', encounter: mage('Inspect the fork', 'The wizard’s footsteps fade beyond the archway.') },
+  5: { level: 'corridors', location: 'The cell corridor', exits: [
+    { label: 'Left archway', point: { x: -4, z: -4 }, choice: 0 },
+    { label: 'Right corridor', point: { x: 4, z: -4 }, choice: 1 },
+  ] },
   6: { level: 'cell', character: 'mage' },
   7: { level: 'yard', character: 'guard', encounter: duel('Practice sparring', true) },
   8: { level: 'yard', character: 'mage', encounter: duel('Spar with Imral') },
   9: { level: 'school', character: 'mage', encounter: { kind: 'spell', label: 'Speak a word of magic' } },
-  10: { level: 'castle', character: 'guard' },
-  11: { level: 'library', character: 'mage' },
-  12: { level: 'corridors', character: 'skeleton', encounter: mage('Inspect the book', 'A stained journal lies beside the skeleton.') },
+  10: { level: 'castle', character: 'guard', encounter: worldChoice('Open the left door', 0, { x: -7.15, z: 0 }) },
+  11: { level: 'library', character: 'mage', encounter: worldChoice('Pull the lever', 0, { x: -2.45, z: .78 }) },
+  12: { level: 'dead-end', character: 'skeleton', encounter: worldChoice('Read the journal', 0, journalPoint) },
   13: { level: 'cell', character: 'mage' },
   14: { level: 'cell', character: 'mage' },
   15: { level: 'yard', character: 'guard', fatal: true },
-  16: { level: 'yard', location: 'The temple trail', character: 'mage', encounter: duel('Practice your stance') },
+  16: { level: 'temple-trail', character: 'mage', encounter: duel('Practice your stance') },
   17: { level: 'castle', character: 'hooded' },
   18: { level: 'castle', character: 'guard', fatal: true },
   19: { level: 'school', character: 'guard', effect: 'fire' },
   20: { level: 'school', character: 'mage', effect: 'ripples' },
-  21: { level: 'wilds', location: 'The ruin beyond the left door', character: 'skeleton', encounter: mage('Inspect the map', 'A map is pinned to the ground.') },
-  22: { level: 'castle', location: 'The public arena', character: 'guard' },
+  21: { level: 'corpse-room', character: 'skeleton', encounter: worldChoice('Take the map', 0) },
+  22: { level: 'arena', character: 'guard' },
   23: { level: 'library', character: 'hooded' },
   24: { level: 'library', character: 'mage', fatal: true },
-  25: { level: 'corridors', character: 'skeleton', encounter: mage('Examine the journal', 'The last lines are stained with blood.') },
+  25: { level: 'dead-end', character: 'skeleton', encounter: mage('Examine the journal', 'The last lines are stained with blood.', journalPoint) },
   26: { level: 'village', character: 'guard' },
   27: { level: 'castle', location: 'The executioner’s court', character: 'hooded' },
   28: { level: 'cell', character: 'mage', fatal: true },
-  29: { level: 'yard', location: 'The temple', character: 'mage', encounter: duel('Face the temple challenger', true) },
-  30: { level: 'yard', location: 'The temple trail', character: 'mage', fatal: true },
-  31: { level: 'castle', location: 'The Guild’s tower', character: 'mage' },
+  29: { level: 'temple', character: 'guard', encounter: duel('Face the temple challenger', true) },
+  30: { level: 'temple', character: 'mage', fatal: true },
+  31: { level: 'guild-tower', character: 'mage' },
   32: { level: 'castle', character: 'guard', fatal: true },
   33: { level: 'school', character: 'mage' },
   34: { level: 'school', fatal: true },
@@ -53,7 +74,7 @@ export const stages: Record<number, SceneStage> = {
   36: { level: 'wilds', character: 'skeleton', fatal: true },
   37: { level: 'village', character: 'hooded' },
   38: { level: 'castle', character: 'mage', effect: 'loop' },
-  39: { level: 'battlefield', location: 'The fort of Goron', character: 'guard', fatal: true },
+  39: { level: 'banquet', character: 'guard', fatal: true },
   40: { level: 'battlefield', location: 'The tombs of Alden', character: 'skeleton', effect: 'souls', fatal: true },
   41: { level: 'battlefield', character: 'hooded', fatal: true },
   42: { level: 'keep', character: 'guard', effect: 'souls' },

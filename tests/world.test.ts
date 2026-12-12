@@ -2,7 +2,7 @@ import { readdirSync, existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import licenses from '../assets/LICENSES.json';
 import { act, advanceDuel, beginDuel, isTelegraphing } from '../src/combat';
-import { canOccupy, levelIds, loadLevel, pieces, type Point } from '../src/levels';
+import { canOccupy, levelIds, loadLevel, pathTo, pieces, type Point } from '../src/levels';
 import { stages } from '../src/scene-stage';
 import { scenes } from '../src/story';
 
@@ -25,8 +25,26 @@ describe('level layouts', () => {
           { x: point.x, z: point.z + 2 }, { x: point.x, z: point.z - 2 });
       }
       expect(visited.has(key(level.focus)), `${id} focus`).toBe(true);
+      const route = pathTo(level, level.spawn, level.focus);
+      expect(route?.at(-1)).toEqual(level.focus);
+      expect(route?.every((point) => canOccupy(level, point))).toBe(true);
       expect(level.tiles.some((tile) => tile.piece === 'a' && visited.has(key(tile))
         || tile.piece === '.' && visited.has(key(tile)) && (tile.row === 0 || tile.col === 0)), `${id} exit`).toBe(true);
+    }
+  });
+
+  it('connects world markers to reachable locations and authored choices', () => {
+    for (const scene of scenes) {
+      const stage = stages[scene.id];
+      const level = loadLevel(stage.level);
+      const markers = [...(stage.exits ?? [])];
+      if (stage.encounter?.kind === 'choice') markers.push({ ...stage.encounter, point: stage.encounter.point ?? level.focus });
+      for (const { point, choice, label } of markers) {
+        const name = `Scene ${scene.id}: ${label}`;
+        expect(scene.choices[choice], name).toBeDefined();
+        expect(canOccupy(level, point), name).toBe(true);
+        expect(pathTo(level, level.spawn, point), name).toBeDefined();
+      }
     }
   });
 });

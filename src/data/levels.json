@@ -5,7 +5,11 @@
   },
   "corridors": {
     "name": "Forked corridors", "theme": "dungeon",
-    "map": ["##a###a##", "#t..#..b#", "#...#.!t#", "a...a...a", "#..b....#", "#...@...#", "#########"]
+    "map": ["##a###a##", "#t..#..b#", "#...#.!t#", "a.......a", "#..b....#", "#...@...#", "#########"]
+  },
+  "dead-end": {
+    "name": "The corridor dead end", "theme": "dungeon",
+    "map": ["###t###", "#.....#", "#.j!..#", "#.....#", "#.....#", "#..@..a", "#######"]
   },
   "library": {
     "name": "The library", "theme": "library",
@@ -15,6 +19,14 @@
     "name": "The training yard", "theme": "yard",
     "map": ["#^#a###^#", "#t..c...#", "#.....t.#", "a...!...a", "#r.....b#", "#...@...#", "#########"]
   },
+  "temple-trail": {
+    "name": "The temple trail", "theme": "yard",
+    "map": ["^^^#a#^^^", "^^^c.c^^^", "^^t...t^^", "^r..!..r^", "^.......^", "^^..@..^^", "^^^...^^^"]
+  },
+  "temple": {
+    "name": "The temple", "theme": "temple",
+    "map": ["#f##a##f#", "#..c.c..#", "#t.....t#", "a...!...a", "#..c.c..#", "#...@...#", "#########"]
+  },
   "school": {
     "name": "The Grammarians’ school", "theme": "school",
     "map": ["#g##g##g#", "#s..!..s#", "#t..r..t#", "a.u...u.a", "#.u...u.#", "#...@...#", "#########"]
@@ -22,6 +34,18 @@
   "castle": {
     "name": "The castle", "theme": "castle",
     "map": ["#f##a##f#", "#t.....t#", "#..c.c..#", "a...!...a", "#..c.c..#", "#...@...#", "#########"]
+  },
+  "arena": {
+    "name": "The public arena", "theme": "castle",
+    "map": ["#f###a###f#", "#t.c...c.t#", "a.........a", "#....!....#", "#....@....#", "###########"]
+  },
+  "guild-tower": {
+    "name": "The Guild’s tower", "theme": "tower",
+    "map": ["##c##a##c##", "#t.c...c.t#", "a....!....a", "#..f...f..#", "#....@....#", "###########"]
+  },
+  "corpse-room": {
+    "name": "The room beyond the left door", "theme": "dungeon",
+    "map": ["##g##a##g##", "#t..o..o.t#", "#.o.....o.#", "a....!....a", "#o.....o..#", "#....@....#", "###########"]
   },
   "wilds": {
     "name": "The castle outskirts", "theme": "wilds",
@@ -34,6 +58,10 @@
   "battlefield": {
     "name": "The battlefields", "theme": "battlefield",
     "map": ["^^^a^^^^^", "^g..g..r^", "^..g.!g.^", "a.......a", "^..r..g.^", "^...@...^", "^^^^.^^^^"]
+  },
+  "banquet": {
+    "name": "The fort of Goron", "theme": "enemy",
+    "map": ["#f###a###f#", "#tu..c..ut#", "#.u..!..u.#", "a.u.....u.a", "#.........#", "#....@....#", "###########"]
   },
   "keep": {
     "name": "The Black Keep", "theme": "keep",

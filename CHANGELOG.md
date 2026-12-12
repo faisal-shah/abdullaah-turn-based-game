@@ -2,10 +2,16 @@
 
 ## Development
 
+- Connected the forked passages, keys, library lever, journal, castle door and
+  map to their story choices in the 3D world.
+- Built separate layouts for the corridor dead end, temple trail and interior,
+  corpse room, public arena, Guild tower, and Fort of Goron banquet hall.
 - Added Imral’s hood and eye patch, furnished the library, and dressed the
   village with a market, townspeople, and faceted terrain.
 - Moved touch encounters to the lower right so players can see the characters
   while approaching, talking, or dueling.
+- Added click-to-walk, touch steering, and a clearer parry cue. Added synthesized
+  footsteps, keys, torch ambience, spells, and combat sound effects.
 
 ## 1.0.0
 
