@@ -7,6 +7,7 @@
 - Animated waking in the cell and walking to pick up the keyring. Added fades
   between scenes.
 - Animated unlocking the cell gate and walking through it with the key in hand.
+- Kept walking and cinematics closer to real time on slower renderers.
 - Added deeper mountain scenery, layered skies and a wider outdoor camera.
 - Added clickable world markers and removed overlapping equipment from
   character models.

@@ -580,17 +580,22 @@ export class World {
   }
 
   private frame = (stamp: number): void => {
-    const stepLimit = this.pickup ? .15 : .05;
-    const delta = this.lastStamp ? Math.min(stepLimit, (stamp - this.lastStamp) / 1000) : 0;
+    const activeDuel = Boolean(this.duel && !isFinished(this.duel));
+    const frameLimit = activeDuel ? .05 : .24;
+    const delta = this.lastStamp ? Math.min(frameLimit, (stamp - this.lastStamp) / 1000) : 0;
     this.lastStamp = stamp;
     if (!this.level || !this.art || !this.shown || this.paused || document.hidden) return;
-    this.time += delta;
-    this.updatePlayer(delta);
-    this.updateDuel(delta);
-    this.player.update(delta);
-    this.updatePickup();
-    this.opponent?.update(delta);
-    this.companion?.update(delta);
+    const steps = Math.max(1, Math.ceil(delta / .05));
+    const step = delta / steps;
+    for (let i = 0; i < steps; i++) {
+      this.time += step;
+      this.updatePlayer(step);
+      this.updateDuel(step);
+      this.player.update(step);
+      this.updatePickup();
+      this.opponent?.update(step);
+      this.companion?.update(step);
+    }
     if (this.time >= this.nextAmbientCheck) {
       this.nextAmbientCheck = this.time + .25;
       this.events.ambient(this.art.outdoors, this.art.nearbyFire(this.player.object.position));
