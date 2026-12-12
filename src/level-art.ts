@@ -3,6 +3,7 @@ import type { Level, Point, Theme, Tile } from './levels';
 import { tileSize } from './levels';
 import { propModel, type Prop } from './models';
 import type { CounterweightPuzzle, SceneStage } from './scene-stage';
+import type { EnemyAttack } from './combat';
 import { landscape } from './landscape';
 
 const wood = 0x745339;
@@ -751,12 +752,12 @@ export class LevelArt {
     }
   }
 
-  update(time: number, reducedMotion: boolean, marker: boolean, near: boolean, danger: boolean): void {
+  update(time: number, reducedMotion: boolean, marker: boolean, near: boolean, danger?: EnemyAttack): void {
     this.updateWindowDust(reducedMotion ? 0 : time);
     this.marker.visible = marker;
-    this.marker.material.color.setHex(danger ? 0xea8159 : near ? 0xf6d58a : 0xc3a16b);
+    this.marker.material.color.setHex(danger === 'cleave' ? 0xf05957 : danger ? 0xea8159 : near ? 0xf6d58a : 0xc3a16b);
     this.marker.material.opacity = near ? .84 : .58;
-    this.marker.scale.setScalar(danger ? 1.5 : 1);
+    this.marker.scale.setScalar(danger === 'cleave' ? 1.85 : danger ? 1.5 : 1);
     this.marker.position.set(this.focus.x, .067, this.focus.z);
     this.sparks.position.y = reducedMotion ? 0 : Math.sin(time * .34) * .3;
     this.sparks.rotation.y = reducedMotion ? 0 : time * .014;

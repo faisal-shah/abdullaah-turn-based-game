@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { act, advanceDuel, beginDuel, isFinished, isTelegraphing, parryDuration, strikeRange, type Duel, type DuelAction, type DuelFeedback } from './combat';
+import { act, advanceDuel, beginDuel, incomingAttack, isFinished, isTelegraphing, parryDuration, strikeRange, type Duel, type DuelAction, type DuelFeedback } from './combat';
 import { distance, canOccupy, loadLevel, pathTo, type Level, type Point } from './levels';
 import { Actor, loadProps } from './models';
 import { LevelArt } from './level-art';
@@ -10,7 +10,7 @@ import type { Sound } from './audio';
 export type WorldStatus =
   | { mode: 'quiet' | 'away' | 'near' | 'interacted'; label: string }
   | { mode: 'exits'; label: string; exits: readonly WorldExit[]; nearest?: WorldExit; lockedChoice?: number; mechanism?: string; busy: boolean }
-  | { mode: 'duel' | 'won' | 'lost'; label: string; duel: Duel; danger: boolean; parryCue: boolean };
+  | { mode: 'duel' | 'won' | 'lost'; label: string; duel: Duel; danger: boolean; parryCue: boolean; cleaveCue: boolean };
 
 interface WorldEvents {
   status: (status: WorldStatus) => void;
@@ -26,6 +26,7 @@ const feedback: Record<DuelFeedback, string> = {
   ready: 'Watch for the orange warning. Parry just before the strike.', strike: 'Strike landed.',
   miss: 'Out of range. Move closer.', parry: 'Parry ready.', dodge: 'You dodge back.',
   deflect: 'Parried. Strike now for a heavy hit.', evade: 'You avoided the strike.',
+  opening: 'The swing missed. Counter now.', guarded: 'The enemy blocked your strike.',
   hit: 'You took a hit.', finish: 'Duel won.', fall: 'You fell in the duel.',
 };
 
@@ -103,6 +104,7 @@ export class World {
   private low = false;
   private lastStatus = '';
   private lastWarning = false;
+  private animatedAttack = -Infinity;
   private nextFootstep = 0;
   private nextAmbientCheck = 0;
   private pickup?: KeyPickup;
@@ -173,6 +175,7 @@ export class World {
     this.route = [];
     this.approach = undefined;
     this.lastWarning = false;
+    this.animatedAttack = -Infinity;
     this.nextAmbientCheck = this.time;
     this.duel = undefined;
     this.lastStatus = '';
@@ -390,7 +393,8 @@ export class World {
     if (encounter.kind === 'duel') {
       if (!this.opponent) return;
       const enemyHealth = this.stageId === 7 ? 4 : this.stageId === 44 ? 7 : 5;
-      this.duel = beginDuel(this.time, enemyHealth);
+      this.duel = beginDuel(this.time, enemyHealth, encounter.attacks);
+      this.animatedAttack = -Infinity;
     } else {
       if (encounter.kind === 'interact' && !encounter.point && this.opponent) {
         const figure = this.opponent.object;
@@ -655,7 +659,8 @@ export class World {
     if (action === 'dodge') this.move(p.position, Math.sin(p.rotation.y) * -.55, Math.cos(p.rotation.y) * -.55);
     const animation = action === 'strike' ? (previous.heavy ? 'heavy' : strikes[(this.duel.combo + 2) % 3]) : action;
     this.player.animate(animation, true);
-    if (action !== 'parry') this.events.sound(action);
+    if (this.duel.feedback === 'guarded') this.events.sound('parry');
+    else if (action !== 'parry') this.events.sound(action);
     if (this.duel.feedback === 'finish') {
       this.opponent.animate('fall', true);
       this.events.sound('finish');
@@ -668,12 +673,18 @@ export class World {
     let status: WorldStatus = { mode: 'quiet', label: '' };
     if (this.duel) {
       const danger = isTelegraphing(this.duel, this.time);
-      const parryCue = danger && this.duel.nextAttack - this.time <= parryDuration * .83;
+      const cleaveCue = danger && incomingAttack(this.duel) === 'cleave';
+      const remaining = this.duel.nextAttack - this.time;
+      const parryCue = danger && !cleaveCue && remaining <= parryDuration * .83;
+      const message = this.duel.feedback === 'ready' && this.duel.attackPattern.includes('cleave')
+        ? 'Parry orange warnings. Dodge red warnings.' : feedback[this.duel.feedback];
+      const label = cleaveCue ? (remaining <= .3 ? 'Dodge now!' : 'Heavy swing incoming')
+        : parryCue ? 'Parry now!' : danger ? 'Incoming strike!' : message;
       status = {
         mode: this.duel.health === 0 ? 'lost' : this.duel.enemyHealth === 0 ? 'won' : 'duel',
-        label: parryCue ? 'Parry now!' : danger ? 'Incoming strike!' : feedback[this.duel.feedback], duel: this.duel, danger, parryCue,
+        label, duel: this.duel, danger, parryCue, cleaveCue,
       };
-      if (danger && !this.lastWarning) this.events.sound('windup');
+      if (danger && !this.lastWarning) this.events.sound(cleaveCue ? 'cleave' : 'windup');
       this.lastWarning = danger;
     } else if (this.hasCellKey && this.art?.cellExit) {
       status = {
@@ -805,15 +816,20 @@ export class World {
     const player = this.player.object.position;
     const space = this.encounterDistance();
     const windingUp = isTelegraphing(this.duel, this.time);
+    const cleave = incomingAttack(this.duel) === 'cleave';
     enemy.rotation.y = Math.atan2(player.x - enemy.position.x, player.z - enemy.position.z);
     if (space > strikeRange * .77 && !windingUp) {
       this.move(enemy.position, (player.x - enemy.position.x) / space * delta * 2.2, (player.z - enemy.position.z) / space * delta * 2.2);
       this.opponent.animate('walk');
     } else this.opponent.animate(windingUp ? 'hold' : 'idle');
     const previous = this.duel;
+    const lead = cleave ? .61 : .38;
+    if (previous.nextAttack - this.time <= lead && this.animatedAttack !== previous.nextAttack) {
+      this.opponent.animate(cleave ? 'heavy' : 'strike', true);
+      this.animatedAttack = previous.nextAttack;
+    }
     this.duel = advanceDuel(previous, this.time, this.encounterDistance());
     if (this.duel === previous) return;
-    this.opponent.animate('strike', true);
     if (this.duel.feedback === 'deflect') this.events.sound('parry');
     if (this.duel.health < previous.health) {
       this.player.animate(this.duel.health === 0 ? 'fall' : 'hit', true);
@@ -847,7 +863,7 @@ export class World {
       this.events.ambient(this.art.outdoors, this.art.nearbyFire(this.player.object.position));
     }
     const active = Boolean(this.duel && !isFinished(this.duel));
-    const danger = Boolean(this.duel && isTelegraphing(this.duel, this.time));
+    const danger = this.duel && isTelegraphing(this.duel, this.time) ? incomingAttack(this.duel) : undefined;
     const marker = !this.leftCell && Boolean(this.hasCellKey || this.counterweightTarget()
       || (this.stage?.encounter && this.stage.encounter.kind !== 'spell' && !this.interacted && (!this.duel || active)));
     this.art.setFocus(this.encounterPoint() ?? this.level.focus);

@@ -62,7 +62,7 @@ let creatingWorld: Promise<void> | undefined;
 let worldAvailable = true;
 let worldStatus: WorldStatus = { mode: 'quiet', label: '' };
 let actionMode = '';
-let requiredDuelWon = false;
+let duelWon = false;
 let stagedChoice = '';
 let traveling = false;
 let storyExpanded = false;
@@ -122,7 +122,17 @@ function go(next: Progress): void {
 }
 
 function blocked(): boolean {
-  return !reading() && requiresDuel(stages[sceneOf(progress).id]) && !requiredDuelWon;
+  return !reading() && requiresDuel(stages[sceneOf(progress).id]) && !duelWon;
+}
+
+function endingVisible(): boolean {
+  const scene = sceneOf(progress);
+  return scene.ending && (reading() || stages[scene.id].encounter?.kind !== 'duel' || duelWon);
+}
+
+function updateSceneIndex(): void {
+  const { id } = sceneOf(progress);
+  sceneIndex.textContent = endingVisible() ? `The End · Scene ${id}` : `Scene ${String(id).padStart(2, '0')}`;
 }
 
 function choiceLocked(index: number): boolean {
@@ -224,12 +234,13 @@ function renderChoices(): void {
     note.textContent = 'Win the duel in the 3D world to continue.';
     choices.prepend(note);
   }
-  if (scene.ending) {
+  const ending = endingVisible();
+  if (ending) {
     if (scene.loopTo !== null) choices.append(choiceButton('Wake in the cell again', () => go(followLoop(progress)), 1));
     if (progress.path.length > 1) choices.append(choiceButton('Retry the last choice', () => go(retry(progress))));
     choices.append(choiceButton('Start a new journey', () => go(restart(progress))));
   }
-  back.hidden = scene.ending || progress.path.length === 1;
+  back.hidden = ending || progress.path.length === 1;
 }
 
 function actionButton(label: string, key: string | null, perform: () => void): HTMLButtonElement {
@@ -267,6 +278,7 @@ function renderInteraction(): void {
   objective.hidden = !objective.textContent;
   interaction.classList.toggle('danger', status.mode === 'duel' && status.danger);
   interaction.classList.toggle('parry-time', status.mode === 'duel' && status.parryCue);
+  interaction.classList.toggle('cleave-time', status.mode === 'duel' && status.cleaveCue);
   stageState.replaceChildren();
   if ('duel' in status) {
     const health = document.createElement('span');
@@ -321,9 +333,10 @@ function renderInteraction(): void {
 
 function acceptWorldStatus(status: WorldStatus): void {
   worldStatus = status;
-  if (status.mode === 'won' && !requiredDuelWon) {
-    requiredDuelWon = true;
-    if (requiresDuel(stages[sceneOf(progress).id])) renderChoices();
+  if (status.mode === 'won' && !duelWon) {
+    duelWon = true;
+    updateSceneIndex();
+    renderChoices();
   }
   renderInteraction();
 }
@@ -391,6 +404,7 @@ function applyView(): void {
   document.body.classList.toggle('story-mode', !showWorld);
   renderProse();
   updateStoryPanel();
+  updateSceneIndex();
   updateSettings();
   renderChoices();
   if (!showWorld) {
@@ -426,14 +440,13 @@ let displayedStage = 0;
 function renderScene(focus: boolean): void {
   const scene = sceneOf(progress);
   const stage = stages[scene.id];
-  requiredDuelWon = false;
+  duelWon = false;
   showChoiceMenu(false);
   setStagedChoice('');
   worldStatus = { mode: 'quiet', label: '' };
   showWorldMarker();
   displayedStage = 0;
   world?.clearInput();
-  sceneIndex.textContent = scene.ending ? `The End · Scene ${scene.id}` : `Scene ${String(scene.id).padStart(2, '0')}`;
   game.classList.toggle('fatal', Boolean(stage.fatal));
   title.textContent = scene.title;
   element('location').textContent = stage.location ?? loadLevel(stage.level).name;

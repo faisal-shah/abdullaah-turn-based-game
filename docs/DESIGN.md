@@ -97,7 +97,9 @@ That is **11 small locations** plus cutscenes, not 48 levels.
 
 - **Melee:** three-hit light combo, a dodge roll, a parry window of about 0.25
   seconds, and a heavy strike after a successful parry. Enemies telegraph with a
-  glow before they swing.
+  glow before they swing. The temple challenger, general, and Warlord mix in
+  heavy swings. The red cue calls for a dodge and leaves the opponent open to
+  a counterattack.
 - **Words:** the player learns words through the story (Scene 9). Each word is a
   button or a typed command, has a cooldown, and has a world effect:
   - "Combustion": fire in a cone. Burns wooden doors, barrels, cloth.

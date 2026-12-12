@@ -197,6 +197,32 @@ test('enters the training duel, enables choices after victory and exposes story 
   await expect(page.getByRole('button', { name: '3D adventure', exact: true })).toBeVisible();
 });
 
+test('dodges the Warlord’s heavy swing and hits back', async ({ page }) => {
+  await open(page, '?scene=46');
+  await expect(page.locator('#scene-index')).toHaveText('Scene 46');
+  await expect(page.getByRole('button', { name: 'Start a new journey' })).toBeHidden();
+  const actions = page.locator('#actions');
+  const approach = actions.getByRole('button', { name: 'Walk to the marker', exact: true });
+  if (await approach.isVisible()) await approach.click();
+  await actions.getByRole('button', { name: 'Duel the Warlord', exact: true }).click();
+  await expect(page.locator('#interaction')).toHaveClass(/\bcleave-time\b/);
+  await page.waitForFunction(() => {
+    if (document.getElementById('objective')?.textContent !== 'Dodge now!') return false;
+    document.dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyL', key: 'l' }));
+    return true;
+  });
+  await expect(page.getByText('The swing missed. Counter now.', { exact: true })).toBeVisible();
+  await page.keyboard.press('KeyJ');
+  await expect(page.getByText('Opponent: 2', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('3 of 3 hearts', { exact: true })).toBeVisible();
+  await expect(async () => {
+    await page.keyboard.press('KeyJ');
+    await expect(page.getByText('Duel won.')).toBeVisible({ timeout: 550 });
+  }).toPass({ timeout: 10_000, intervals: [100] });
+  await expect(page.locator('#scene-index')).toHaveText('The End · Scene 46');
+  await expect(page.getByRole('button', { name: 'Start a new journey' })).toBeVisible();
+});
+
 test('fits landscape phone controls and supports touch choices and movement', async ({ browser, baseURL }) => {
   const context = await browser.newContext({ baseURL, viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 });
   const page = await context.newPage();

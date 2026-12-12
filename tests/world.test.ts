@@ -1,7 +1,7 @@
 import { readdirSync, existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import licenses from '../assets/LICENSES.json';
-import { act, advanceDuel, beginDuel, isTelegraphing } from '../src/combat';
+import { act, advanceDuel, beginDuel, incomingAttack, isTelegraphing } from '../src/combat';
 import { canOccupy, levelIds, loadLevel, pathTo, pieces, type Point } from '../src/levels';
 import { stages } from '../src/scene-stage';
 import { scenes } from '../src/story';
@@ -76,6 +76,20 @@ describe('duels', () => {
     expect(act(hit, 'strike', .2, 1.5)).toBe(hit);
     const combo = act(act(hit, 'strike', .45, 1.5), 'strike', .81, 1.5);
     expect(combo.enemyHealth).toBe(1);
+  });
+
+  it('signals a heavy swing early, rewards dodging it and keeps the next attack readable', () => {
+    const duel = beginDuel(0, 7, ['cleave', 'cut']);
+    expect(isTelegraphing(duel, .95)).toBe(true);
+    expect(act(duel, 'strike', 1.2, 1.4).feedback).toBe('guarded');
+    const parry = act(duel, 'parry', 1.60, 1.4);
+    expect(advanceDuel(parry, 1.75, 1.4).health).toBe(1);
+    const dodge = act(duel, 'dodge', 1.55, 1.4);
+    const opening = advanceDuel(dodge, 1.75, 1.95);
+    expect(opening.health).toBe(3);
+    expect(opening.feedback).toBe('opening');
+    expect(incomingAttack(opening)).toBe('cut');
+    expect(act(opening, 'strike', 1.79, 2.23).enemyHealth).toBe(4);
   });
 });
 

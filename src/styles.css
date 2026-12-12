@@ -138,6 +138,8 @@ kbd { padding: 2px 4px; border: 1px solid #80705288; border-radius: 3px; backgro
 .interaction.danger { border-color: #ef996e; background: #372017ef; }
 .interaction.parry-time { border-color: #ffe0a1; }
 .parry-time [aria-keyshortcuts="K"] { background: #745932; border-color: #ffd797; }
+.interaction.cleave-time { border-color: #f8867d; background: #421d1eef; }
+.cleave-time [aria-keyshortcuts="L"] { background: #733d3a; border-color: #f8867d; }
 .hearts { color: #eea18c; font-size: 1.28rem; }
 .enemy-health { display: block; margin-top: 2px; color: #f0dcb6; font-size: .72rem; letter-spacing: 0; }
 .performing .interaction { right: 50%; bottom: var(--bottom); transform: translateX(50%); max-width: 90vw; padding: 8px 17px; }

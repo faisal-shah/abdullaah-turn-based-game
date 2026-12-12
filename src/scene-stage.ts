@@ -1,9 +1,10 @@
 import type { LevelId, Point } from './levels';
+import type { EnemyAttack } from './combat';
 
 export type Character = 'player' | 'mage' | 'guard' | 'hooded' | 'skeleton';
 type Encounter =
   | { kind: 'interact'; label: string; result: string; point?: Point }
-  | { kind: 'duel'; label: string; required: boolean }
+  | { kind: 'duel'; label: string; required: boolean; attacks?: readonly EnemyAttack[] }
   | { kind: 'spell'; label: string }
   | { kind: 'choice'; label: string; choice: number; point?: Point };
 
@@ -36,7 +37,7 @@ export function requiresDuel(stage: SceneStage): boolean {
 }
 
 const mage = (label: string, result: string, point?: Point): Encounter => ({ kind: 'interact', label, result, point });
-const duel = (label: string, required = false): Encounter => ({ kind: 'duel', label, required });
+const duel = (label: string, required = false, attacks?: readonly EnemyAttack[]): Encounter => ({ kind: 'duel', label, required, attacks });
 const worldChoice = (label: string, choice: number, point?: Point): Encounter => ({ kind: 'choice', label, choice, point });
 const journalPoint = { x: -1, z: -1.3 };
 
@@ -78,7 +79,7 @@ export const stages: Record<number, SceneStage> = {
   26: { level: 'village', character: 'guard' },
   27: { level: 'castle', location: 'The executioner’s court', character: 'hooded' },
   28: { level: 'cell', character: 'mage', fatal: true },
-  29: { level: 'temple', character: 'guard', encounter: duel('Face the temple challenger', true) },
+  29: { level: 'temple', character: 'guard', encounter: duel('Face the temple challenger', true, ['cut', 'cut', 'cleave']) },
   30: { level: 'temple', character: 'mage', fatal: true },
   31: { level: 'guild-tower', character: 'mage' },
   32: { level: 'castle', character: 'guard', fatal: true },
@@ -93,9 +94,9 @@ export const stages: Record<number, SceneStage> = {
   41: { level: 'battlefield', character: 'hooded', fatal: true },
   42: { level: 'keep', character: 'guard', effect: 'souls' },
   43: { level: 'keep', character: 'skeleton', effect: 'summon', fatal: true },
-  44: { level: 'enemy-castle', character: 'guard', encounter: duel('Duel the general', true) },
+  44: { level: 'enemy-castle', character: 'guard', encounter: duel('Duel the general', true, ['cut', 'cleave', 'cut']) },
   45: { level: 'enemy-castle', character: 'guard', fatal: true },
-  46: { level: 'keep', character: 'guard', encounter: duel('Duel the Warlord') },
+  46: { level: 'keep', character: 'guard', encounter: duel('Duel the Warlord', false, ['cleave', 'cut', 'cleave']) },
   47: { level: 'keep', character: 'mage', effect: 'summon' },
   48: { level: 'wilds', location: 'The road to the Black Keep', character: 'hooded' },
 };

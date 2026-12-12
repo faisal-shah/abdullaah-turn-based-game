@@ -15,6 +15,8 @@
   when to unlock the gate, and walk through to the corridor.
 - Added an optional Ripples puzzle at the fork, with a floating runestone and
   a pressure plate that opens the library gate.
+- Gave harder duels heavy attacks with a separate cue and a counterattack
+  window after dodging. Attack animations start before impact.
 - Added deeper mountain scenery, layered skies and a wider outdoor camera.
 - Added clickable world markers and removed overlapping equipment from
   character models.
