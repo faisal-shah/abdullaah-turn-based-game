@@ -16,9 +16,9 @@ script into a playable game.
 
 The player wakes in a cell with no memory. Scene 1 branches into three openings,
 and almost every scene offers two or three choices. Many branches end in death,
-each with a quote attributed to Sun Tzu. Edges marked inferred come from the
-content of the scene that follows, because the scene numbers in the handwriting
-are hard to read. See the open questions in `notes/original-notes.md`.
+each with a quote attributed to Sun Tzu. The map below is the completed story.
+The handwriting's scene numbers were hard to read, so some links in the
+original notes are inferred; see `notes/original-notes.md`.
 
 ```mermaid
 flowchart TD
