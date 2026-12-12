@@ -35,6 +35,8 @@
   into the wind after you hear the Guild's verdict.
 - Added a clickable direction arrow for active world targets outside the
   camera, especially on narrow screens.
+- Animated the journal cover opening on the desk. The next scene starts
+  after the page rustle and the writing is visible.
 - Added deeper mountain scenery, layered skies and a wider outdoor camera.
 - Added clickable world markers and removed overlapping equipment from
   character models.

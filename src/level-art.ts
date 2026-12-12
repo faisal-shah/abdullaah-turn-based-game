@@ -75,6 +75,7 @@ export class LevelArt {
   private readonly exits: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>[] = [];
   private readonly pennants: THREE.Mesh[] = [];
   private readonly chimneyPuffs: { mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; x: number; z: number; phase: number }[] = [];
+  private journalCover?: THREE.Group;
   private readonly key?: THREE.Group;
   private readonly keyStart?: THREE.Vector3;
   private readonly map?: { sheet: THREE.Group; floor: THREE.Vector3 };
@@ -145,6 +146,7 @@ export class LevelArt {
       if (sceneId === 23) this.animateTrolley(1, 1);
     }
     if (stage.level === 'dead-end') this.tallyMarks(-2, -5.44);
+    if (sceneId === 25) this.openJournal(1);
     if (sceneId === 44) this.openBook(level.focus.x, .088, level.focus.z + .72);
     if ([21, 35].includes(sceneId)) this.map = this.parchment(level.focus.x, .075, level.focus.z + .58);
     if (sceneId === 35) {
@@ -561,9 +563,41 @@ export class LevelArt {
     for (const side of [-1, 1]) {
       for (const end of [-1, 1]) this.shape(box, x + side * .49, .36, z + end * .39, .15, .72, .15, wood);
     }
-    this.openBook(x + .10, .845, z + .15);
+    this.buildJournal(x + .10, .91, z + .15);
     this.shape(cylinder, x - .33, .85, z - .30, .16, .038, .16, 0x7f887d);
     this.shape(box, x + .23, .85, z - .31, .055, .037, .27, iron, -.39);
+  }
+
+  private buildJournal(x: number, y: number, z: number): void {
+    this.shape(box, x + .18, y - .053, z, .405, .048, .53, 0x63382f);
+    this.shape(box, x + .192, y - .02, z, .364, .044, .48, 0xd8ba84);
+    this.shape(box, x, y - .02, z, .065, .093, .53, 0x744539);
+    for (let i = 0; i < 5; i++) this.shape(box, x + .185, y + .004, z + (i - 2) * .064, .23, .003, .012, 0x82664a);
+
+    const cover = new THREE.Group();
+    cover.position.set(x, y + .017, z);
+    const leather = new THREE.MeshLambertMaterial({ color: 0x6d3e36 });
+    const paper = new THREE.MeshLambertMaterial({ color: 0xe2c791 });
+    const ink = new THREE.MeshLambertMaterial({ color: 0x785637 });
+    const stain = new THREE.MeshLambertMaterial({ color: 0x823c32 });
+    this.resources.push(leather, paper, ink, stain);
+    const piece = (material: THREE.Material, ox: number, oy: number, oz: number, width: number, height: number, depth: number) => {
+      const mesh = new THREE.Mesh(box, material);
+      mesh.position.set(ox, oy, oz);
+      mesh.scale.set(width, height, depth);
+      cover.add(mesh);
+    };
+    piece(leather, .19, .009, 0, .41, .044, .53);
+    piece(paper, .197, -.019, 0, .36, .024, .477);
+    for (let i = 0; i < 5; i++) piece(ink, .194, -.032, (i - 2) * .064, .227, .004, .013);
+    piece(stain, .300, -.035, .149, .077, .006, .056);
+    piece(stain, .276, -.035, .108, .040, .005, .033);
+    this.journalCover = cover;
+    this.object.add(cover);
+  }
+
+  openJournal(amount: number): void {
+    if (this.journalCover) this.journalCover.rotation.z = Math.PI * amount;
   }
 
   private tallyMarks(x: number, z: number): void {

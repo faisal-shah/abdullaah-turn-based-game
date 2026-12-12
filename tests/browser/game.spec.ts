@@ -149,6 +149,7 @@ for (const [side, arrival, tool, destination] of [
     if (await approach.isVisible()) await approach.click();
     await page.getByRole('button', { name: tool, exact: true }).click();
     if (tool === 'Pull the lever') await expect(page.getByText('Pulling the lever…', { exact: true })).toBeVisible();
+    if (tool === 'Read the journal') await expect(page.getByText('Opening the journal…', { exact: true })).toBeVisible();
     await expect(page.getByRole('heading', { name: destination, exact: true })).toBeVisible();
   });
 }

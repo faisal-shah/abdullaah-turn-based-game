@@ -41,7 +41,7 @@ export function requiresDuel(stage: SceneStage): boolean {
 const mage = (label: string, result: string, point?: Point): Encounter => ({ kind: 'interact', label, result, point });
 const duel = (label: string, required = false, attacks?: readonly EnemyAttack[]): Encounter => ({ kind: 'duel', label, required, attacks });
 const worldChoice = (label: string, choice: number, point?: Point): Encounter => ({ kind: 'choice', label, choice, point });
-const journalPoint = { x: -1, z: -1.3 };
+const journalPoint = { x: -1.86, z: -1.02 };
 
 export const adventureChoices: Readonly<Partial<Record<number, readonly string[]>>> = {
   1: ['Say nothing', 'Play along', 'Ask who he is'],

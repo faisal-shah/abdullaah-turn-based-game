@@ -59,8 +59,10 @@ interface KeyPickup {
   latchHeard?: boolean;
 }
 
-interface LeverPull {
+interface TableAction {
+  kind: 'lever' | 'journal';
   point: Point;
+  range: number;
   resolve: (completed: boolean) => void;
   started?: number;
   sounded?: boolean;
@@ -138,7 +140,7 @@ export class World {
   private nextFootstep = 0;
   private nextAmbientCheck = 0;
   private pickup?: KeyPickup;
-  private lever?: LeverPull;
+  private tableAction?: TableAction;
   private mapPickup?: MapPickup;
   private practiceCast?: PracticeCast;
   private arrival?: ImralArrival;
@@ -157,7 +159,7 @@ export class World {
     return this.counterweightPhase === 'lifting' || this.counterweightPhase === 'lowering' || this.counterweightPhase === 'seated';
   }
   private get performing(): boolean {
-    return Boolean(this.pickup || this.lever || this.mapPickup || this.practiceCast || this.counterweightMoving
+    return Boolean(this.pickup || this.tableAction || this.mapPickup || this.practiceCast || this.counterweightMoving
       || this.guildFarewell !== undefined);
   }
   get hasCellKey(): boolean { return this.stageId === 2 && this.keyInHand; }
@@ -197,7 +199,7 @@ export class World {
   async enter(sceneId: number, stage: SceneStage, keepPosition: boolean): Promise<void> {
     const change = ++this.change;
     this.finishPickup(false);
-    this.finishLever(false);
+    this.finishTableAction(false);
     this.finishMapPickup(false);
     this.finishCast(false);
     const continueInPlace = keepPosition && this.stage?.level === stage.level;
@@ -306,7 +308,7 @@ export class World {
     this.shown = visible;
     if (!visible) {
       this.finishPickup(true);
-      this.finishLever(true);
+      this.finishTableAction(true);
       this.finishMapPickup(true);
       this.finishCast(true);
       this.clearInput();
@@ -453,7 +455,7 @@ export class World {
       return;
     }
     this.stopWalking();
-    if (encounter.kind === 'choice' && [2, 11, 21].includes(this.stageId)) {
+    if (encounter.kind === 'choice' && [2, 11, 12, 21].includes(this.stageId)) {
       this.events.choice(encounter.choice);
       return;
     }
@@ -704,41 +706,55 @@ export class World {
   }
 
   pullLever(): Promise<boolean> {
+    return this.startTableAction('lever', 11);
+  }
+
+  readJournal(): Promise<boolean> {
+    return this.startTableAction('journal', 12);
+  }
+
+  private startTableAction(kind: TableAction['kind'], scene: number): Promise<boolean> {
     const point = this.encounterPoint();
-    if (this.stageId !== 11 || !point || this.performing || !this.shown || this.paused) return Promise.resolve(false);
+    if (this.stageId !== scene || !point || this.performing || !this.shown || this.paused) return Promise.resolve(false);
     this.clearInput();
-    if (!this.walkToMarker(point, 1.05)) return Promise.resolve(false);
-    return new Promise((resolve) => { this.lever = { point, resolve }; });
+    const range = kind === 'journal' ? .45 : 1.05;
+    if (!this.walkToMarker(point, range)) return Promise.resolve(false);
+    return new Promise((resolve) => { this.tableAction = { kind, point, range, resolve }; });
   }
 
-  private finishLever(completed: boolean): void {
-    const lever = this.lever;
-    this.lever = undefined;
-    lever?.resolve(completed);
+  private finishTableAction(completed: boolean): void {
+    const action = this.tableAction;
+    this.tableAction = undefined;
+    action?.resolve(completed);
   }
 
-  private updateLever(): void {
-    const lever = this.lever;
-    if (!lever || !this.art) return;
-    if (lever.started === undefined) {
+  private updateTableAction(): void {
+    const action = this.tableAction;
+    if (!action || !this.art) return;
+    if (action.started === undefined) {
       const player = this.player.object;
-      if (distance(player.position, lever.point) > 1.05) {
-        if (!this.route.length) this.finishLever(false);
+      if (distance(player.position, action.point) > action.range) {
+        if (!this.route.length) this.finishTableAction(false);
         return;
       }
       this.stopWalking();
       this.interacted = true;
-      player.rotation.y = Math.atan2(lever.point.x - player.position.x, lever.point.z - player.position.z);
+      player.rotation.y = Math.atan2(action.point.x - player.position.x, action.point.z - player.position.z);
       this.player.animate('interact', true);
-      lever.started = this.time;
+      action.started = this.time;
     }
-    const elapsed = this.time - lever.started;
-    if (elapsed >= .31 && !lever.sounded) {
-      this.events.sound('lever');
-      lever.sounded = true;
+    const elapsed = this.time - action.started;
+    if (elapsed >= .31 && !action.sounded) {
+      this.events.sound(action.kind === 'lever' ? 'lever' : 'paper');
+      action.sounded = true;
     }
-    this.art.animateTrolley(THREE.MathUtils.smoothstep(elapsed, .24, .65), THREE.MathUtils.smoothstep(elapsed, .56, 1.53));
-    if (elapsed > 1.74) this.finishLever(true);
+    if (action.kind === 'lever') {
+      this.art.animateTrolley(THREE.MathUtils.smoothstep(elapsed, .24, .65), THREE.MathUtils.smoothstep(elapsed, .56, 1.53));
+      if (elapsed > 1.74) this.finishTableAction(true);
+    } else {
+      this.art.openJournal(THREE.MathUtils.smoothstep(elapsed, .30, .95));
+      if (elapsed > 1.41) this.finishTableAction(true);
+    }
   }
 
   takeMap(): Promise<boolean> {
@@ -949,10 +965,10 @@ export class World {
     if (!this.level) return;
     const p = this.player.object.position;
     const close = this.pickup?.phase === 'take' || this.pickup?.phase === 'unlock'
-      || this.lever?.started !== undefined || this.mapPickup?.started !== undefined;
+      || this.tableAction?.started !== undefined || this.mapPickup?.started !== undefined;
     this.closeup = THREE.MathUtils.lerp(this.closeup, close && !this.reduced.matches ? 1 : 0, fraction);
     const targetHeight = this.camera.aspect > 1.7 ? .72 : .95;
-    const focus = this.lever?.point ?? this.mapPickup?.point
+    const focus = this.tableAction?.point ?? this.mapPickup?.point
       ?? (this.pickup?.phase === 'unlock' ? this.art?.cellExit : undefined) ?? this.level.focus;
     this.nextTarget.set(p.x * .62 + focus.x * .27, targetHeight, p.z * .62 + focus.z * .27);
     this.target.lerp(this.nextTarget, fraction);
@@ -993,7 +1009,7 @@ export class World {
       return;
     }
     if (this.time < this.wakingUntil || (this.pickup && this.pickup.phase !== 'approach')
-      || this.lever?.started !== undefined || this.mapPickup?.started !== undefined || this.practiceCast
+      || this.tableAction?.started !== undefined || this.mapPickup?.started !== undefined || this.practiceCast
       || this.counterweightMoving || this.guildFarewell !== undefined) return;
     const x = Number(this.keys.has('KeyD') || this.keys.has('ArrowRight')) - Number(this.keys.has('KeyA') || this.keys.has('ArrowLeft'));
     const z = Number(this.keys.has('KeyS') || this.keys.has('ArrowDown')) - Number(this.keys.has('KeyW') || this.keys.has('ArrowUp'));
@@ -1077,7 +1093,7 @@ export class World {
       this.updateDuel(step);
       this.player.update(step);
       this.updatePickup();
-      this.updateLever();
+      this.updateTableAction();
       this.updateMapPickup();
       this.updateCast();
       this.updateCounterweight();
@@ -1106,7 +1122,7 @@ export class World {
   dispose(): void {
     this.change++;
     this.finishPickup(false);
-    this.finishLever(false);
+    this.finishTableAction(false);
     this.finishMapPickup(false);
     this.finishCast(false);
     this.resize.disconnect();

@@ -192,6 +192,10 @@ function select(index: number): void {
     animateChoice(next, 'Pulling the lever…', world.pullLever());
     return;
   }
+  if (scene.id === 12 && index === 0 && world && !reading()) {
+    animateChoice(next, 'Opening the journal…', world.readJournal());
+    return;
+  }
   if (scene.id === 21 && index === 0 && world && !reading()) {
     animateChoice(next, 'Taking the map…', world.takeMap());
     return;
@@ -213,7 +217,7 @@ function chooseInWorld(index: number): void {
     if (!stagedChoice && !paused() && !traveling) animateChoice(undefined, 'Unlocking the door…', world.unlockCellGate());
     return;
   }
-  if (![2, 11, 21].includes(id) && encounter?.kind === 'choice' && !blocked() && !stagedChoice && !paused() && !traveling) {
+  if (![2, 11, 12, 21].includes(id) && encounter?.kind === 'choice' && !blocked() && !stagedChoice && !paused() && !traveling) {
     const next = choose(progress, index);
     if (next !== progress) {
       audio.play(id === 10 ? 'door' : 'paper');
