@@ -9,7 +9,7 @@ import type { Sound } from './audio';
 
 export type WorldStatus =
   | { mode: 'quiet' | 'away' | 'near' | 'interacted'; label: string }
-  | { mode: 'exits'; label: string; exits: readonly WorldExit[]; nearest?: WorldExit }
+  | { mode: 'exits'; label: string; exits: readonly WorldExit[]; nearest?: WorldExit; lockedChoice?: number; mechanism?: string; busy: boolean }
   | { mode: 'duel' | 'won' | 'lost'; label: string; duel: Duel; danger: boolean; parryCue: boolean };
 
 interface WorldEvents {
@@ -41,6 +41,7 @@ const encounterRange = 2.75;
 const exitRange = 1.45;
 const pickupRange = .96;
 const gateRange = .62;
+const counterweightRange = 1.4;
 
 interface KeyPickup {
   resolve: (completed: boolean) => void;
@@ -63,6 +64,8 @@ interface ImralArrival {
   latchHeard?: boolean;
 }
 
+type CounterweightPhase = 'rest' | 'lifting' | 'carried' | 'lowering' | 'seated' | 'open';
+
 export class World {
   private readonly scene = new THREE.Scene();
   private readonly camera = new THREE.PerspectiveCamera(39, 1, .1, 75);
@@ -79,6 +82,8 @@ export class World {
   private readonly nextTarget = new THREE.Vector3();
   private readonly closeCamera = new THREE.Vector3();
   private readonly keyHand = new THREE.Vector3();
+  private readonly floatingWeight = new THREE.Vector3();
+  private readonly weightPlacement = new THREE.Vector3();
   private readonly screenPoint = new THREE.Vector3();
   private readonly reduced = matchMedia('(prefers-reduced-motion: reduce)');
   private readonly resize: ResizeObserver;
@@ -106,12 +111,22 @@ export class World {
   private keyInHand = false;
   private gateUnlocked = false;
   private leftCell = false;
+  private counterweightPhase: CounterweightPhase = 'rest';
+  private counterweightStarted = 0;
+  private counterweightAngle = 0;
   private closeup = 0;
   private wakeAt = 0;
   private wakingUntil = 0;
 
-  private get performing(): boolean { return Boolean(this.pickup || this.lever); }
+  private get counterweightMoving(): boolean {
+    return this.counterweightPhase === 'lifting' || this.counterweightPhase === 'lowering' || this.counterweightPhase === 'seated';
+  }
+  private get performing(): boolean { return Boolean(this.pickup || this.lever || this.counterweightMoving); }
   get hasCellKey(): boolean { return this.stageId === 2 && this.keyInHand; }
+
+  isLockedChoice(sceneId: number, choice: number): boolean {
+    return sceneId === this.stageId && this.stage?.counterweight?.unlockChoice === choice && this.counterweightPhase !== 'open';
+  }
 
   private constructor(private readonly host: HTMLElement, private readonly player: Actor, private readonly events: WorldEvents, context: WebGL2RenderingContext) {
     this.renderer = new THREE.WebGLRenderer({ canvas: context.canvas as HTMLCanvasElement, context });
@@ -152,6 +167,7 @@ export class World {
     this.arrival = undefined;
     this.keyInHand = false;
     this.gateUnlocked = this.leftCell = false;
+    this.counterweightPhase = 'rest';
     this.closeup = 0;
     this.wakeAt = this.wakingUntil = 0;
     this.route = [];
@@ -276,6 +292,8 @@ export class World {
     this.picker.setFromCamera(new THREE.Vector2(x, y), this.camera);
     const destination = this.picker.ray.intersectPlane(this.floor, new THREE.Vector3());
     if (!destination || Math.abs(destination.x) > this.level.width / 2 || Math.abs(destination.z) > this.level.depth / 2) return;
+    const mechanism = this.counterweightTarget();
+    if (mechanism && distance(mechanism, destination) < .82) { this.useCounterweight(); return; }
     const exit = this.stage?.exits?.find(({ point }) => distance(point, destination) < .8);
     if (exit) { this.interact(exit); return; }
     const marker = this.encounterPoint();
@@ -292,6 +310,8 @@ export class World {
   }
 
   private encounterPoint(): Point | undefined {
+    const mechanism = this.counterweightTarget();
+    if (mechanism) return mechanism;
     const gate = this.cellGateTarget();
     if (gate) return gate;
     const encounter = this.stage?.encounter;
@@ -312,8 +332,12 @@ export class World {
 
   private closestExit(): WorldExit | undefined {
     const position = this.player.object.position;
-    return this.stage?.exits?.reduce<WorldExit | undefined>((closest, exit) =>
-      !closest || distance(position, exit.point) < distance(position, closest.point) ? exit : closest, undefined);
+    let closest: WorldExit | undefined;
+    for (const exit of this.stage?.exits ?? []) {
+      if (this.isLockedChoice(this.stageId, exit.choice)) continue;
+      if (!closest || distance(position, exit.point) < distance(position, closest.point)) closest = exit;
+    }
+    return closest;
   }
 
   private walkToMarker(point: Point, range: number): boolean {
@@ -338,7 +362,12 @@ export class World {
     }
     if (this.interacted) return;
     const exit = selectedExit ?? this.closestExit();
+    if (!selectedExit && this.counterweightTarget() && (!exit || distance(this.player.object.position, exit.point) > exitRange)) {
+      this.useCounterweight();
+      return;
+    }
     if (exit && this.stage?.exits?.includes(exit)) {
+      if (this.isLockedChoice(this.stageId, exit.choice)) return;
       if (distance(this.player.object.position, exit.point) > exitRange) this.walkToMarker(exit.point, exitRange);
       else { this.stopWalking(); this.events.choice(exit.choice); }
       return;
@@ -377,6 +406,66 @@ export class World {
     if (encounter.kind === 'choice') this.events.choice(encounter.choice);
     else this.events.sound('interact');
     this.publish();
+  }
+
+  private counterweightTarget(): Point | undefined {
+    const puzzle = this.stage?.counterweight;
+    if (this.counterweightPhase === 'rest') return puzzle?.weight;
+    if (this.counterweightPhase === 'carried') return puzzle?.plate;
+    return undefined;
+  }
+
+  useCounterweight(): void {
+    const point = this.counterweightTarget();
+    if (!point || this.paused || !this.shown || this.performing) return;
+    const player = this.player.object;
+    if (distance(point, player.position) > counterweightRange) {
+      this.walkToMarker(point, counterweightRange);
+      return;
+    }
+    this.clearInput();
+    player.rotation.y = Math.atan2(point.x - player.position.x, point.z - player.position.z);
+    const lift = this.counterweightPhase === 'rest';
+    this.counterweightPhase = lift ? 'lifting' : 'lowering';
+    this.counterweightStarted = this.time;
+    this.weightPlacement.copy(this.floatingWeight);
+    this.player.animate(lift ? 'spell' : 'interact', true);
+    if (lift) {
+      this.art?.spell('ripples', point, this.time, 1.15);
+      this.events.sound('ripples');
+    }
+    this.publish();
+  }
+
+  private updateCounterweight(): void {
+    const puzzle = this.stage?.counterweight;
+    if (!puzzle || !this.art || this.counterweightPhase === 'rest' || this.counterweightPhase === 'open') return;
+    const elapsed = this.time - this.counterweightStarted;
+    const position = this.floatingWeight;
+    if (this.counterweightPhase === 'lifting' || this.counterweightPhase === 'carried') {
+      const lift = this.counterweightPhase === 'carried' ? 1 : THREE.MathUtils.smoothstep(elapsed, .12, .8);
+      const player = this.player.object.position;
+      const hover = this.reduced.matches ? 0 : Math.sin(this.time * 4) * .07;
+      position.set(THREE.MathUtils.lerp(puzzle.weight.x, player.x + .74, lift),
+        .27 + lift * (1.01 + hover), THREE.MathUtils.lerp(puzzle.weight.z, player.z - .36, lift));
+      this.counterweightAngle = this.reduced.matches ? 0 : elapsed * 1.3 * lift;
+      this.art.moveCounterweight(position.x, position.y, position.z, this.counterweightAngle, lift);
+      if (lift === 1) this.counterweightPhase = 'carried';
+      return;
+    }
+    const drop = THREE.MathUtils.smoothstep(elapsed, .15, .65);
+    const start = this.weightPlacement;
+    const open = THREE.MathUtils.smoothstep(elapsed, .65, 1.45);
+    position.set(THREE.MathUtils.lerp(start.x, puzzle.plate.x, drop),
+      THREE.MathUtils.lerp(start.y, .455 - .055 * open, drop), THREE.MathUtils.lerp(start.z, puzzle.plate.z, drop));
+    this.art.moveCounterweight(position.x, position.y, position.z, this.counterweightAngle, 1 - drop);
+    if (drop < 1) return;
+    if (this.counterweightPhase === 'lowering') {
+      this.counterweightPhase = 'seated';
+      this.events.sound('door');
+    }
+    this.art.openCounterweightGate(open);
+    if (open === 1) this.counterweightPhase = 'open';
   }
 
   cast(word: 'fire' | 'ripples'): void {
@@ -594,13 +683,27 @@ export class World {
     } else if (this.stage?.exits?.length) {
       const exit = this.closestExit();
       const nearest = exit && distance(this.player.object.position, exit.point) <= exitRange ? exit : undefined;
-      this.art?.showNearbyExit(this.stage.exits.findIndex((candidate) => candidate === nearest));
-      status = { mode: 'exits', label: nearest?.label ?? 'Choose a passage', exits: this.stage.exits, nearest };
+      const lockedChoice = this.stage.counterweight?.unlockChoice;
+      const locked = lockedChoice !== undefined && this.isLockedChoice(this.stageId, lockedChoice) ? lockedChoice : undefined;
+      const lockedIndex = this.stage.exits.findIndex((candidate) => candidate.choice === locked);
+      this.art?.showNearbyExit(this.stage.exits.findIndex((candidate) => candidate === nearest), lockedIndex);
+      const mechanismPoint = this.counterweightTarget();
+      const mechanismNear = Boolean(mechanismPoint && distance(this.player.object.position, mechanismPoint) <= counterweightRange);
+      const mechanism = mechanismPoint ? this.counterweightPhase === 'rest'
+        ? mechanismNear ? 'Cast Ripples' : 'Walk to the runestone'
+        : mechanismNear ? 'Set the weight down' : 'Walk to the plate'
+        : undefined;
+      const label = this.counterweightMoving ? (this.counterweightPhase === 'lifting' ? 'Lifting the runestone…' : 'Opening the left gate…')
+        : this.counterweightPhase === 'carried' ? 'Carry the runestone to the plate'
+        : locked !== undefined ? 'The left gate is locked' : nearest?.label ?? 'Choose a passage';
+      status = { mode: 'exits', label, exits: this.stage.exits, nearest, lockedChoice: locked, mechanism, busy: this.counterweightMoving };
     } else if (encounter && encounter.kind !== 'spell') {
       status = this.interacted ? { mode: 'interacted', label: encounter.kind === 'interact' ? encounter.result : '' }
         : { mode: this.encounterDistance() <= encounterRange && (encounter.kind !== 'duel' || this.opponent) ? 'near' : 'away', label: encounter.label };
     }
-    const key = `${status.mode}:${status.label}:${'duel' in status ? `${status.duel.health}:${status.duel.enemyHealth}` : ''}`;
+    const detail = status.mode === 'exits' ? `${status.nearest?.choice}:${status.lockedChoice}:${status.mechanism}`
+      : 'duel' in status ? `${status.duel.health}:${status.duel.enemyHealth}` : '';
+    const key = `${status.mode}:${status.label}:${detail}`;
     if (key === this.lastStatus) return;
     this.lastStatus = key;
     this.events.status(status);
@@ -611,10 +714,10 @@ export class World {
     const x = position.x;
     const z = position.z;
     const next = { x: position.x + dx, z: position.z };
-    if (canOccupy(this.level, next) && !this.art?.blocksCellGate(next)) position.x += dx;
+    if (canOccupy(this.level, next) && !this.art?.blocksGate(next)) position.x += dx;
     next.x = position.x;
     next.z += dz;
-    if (canOccupy(this.level, next) && !this.art?.blocksCellGate(next)) position.z += dz;
+    if (canOccupy(this.level, next) && !this.art?.blocksGate(next)) position.z += dz;
     return Math.abs(position.x - x) + Math.abs(position.z - z) > .001;
   }
 
@@ -657,7 +760,7 @@ export class World {
       }
       return;
     }
-    if (this.time < this.wakingUntil || (this.pickup && this.pickup.phase !== 'approach') || this.lever?.started !== undefined) return;
+    if (this.time < this.wakingUntil || (this.pickup && this.pickup.phase !== 'approach') || this.lever?.started !== undefined || this.counterweightMoving) return;
     const x = Number(this.keys.has('KeyD') || this.keys.has('ArrowRight')) - Number(this.keys.has('KeyA') || this.keys.has('ArrowLeft'));
     const z = Number(this.keys.has('KeyS') || this.keys.has('ArrowDown')) - Number(this.keys.has('KeyW') || this.keys.has('ArrowUp'));
     const player = this.player.object;
@@ -680,7 +783,7 @@ export class World {
     }
     if (!direction.lengthSq()) { this.player.animate('idle'); return; }
     direction.normalize();
-    const sprint = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
+    const sprint = this.counterweightPhase !== 'carried' && (this.keys.has('ShiftLeft') || this.keys.has('ShiftRight'));
     const speed = Math.min((sprint ? 5.5 : 3.4) * delta * throttle, remaining);
     const moved = this.move(player.position, direction.x * speed, direction.y * speed);
     player.rotation.y = Math.atan2(direction.x, direction.y);
@@ -734,6 +837,7 @@ export class World {
       this.player.update(step);
       this.updatePickup();
       this.updateLever();
+      this.updateCounterweight();
       this.checkCellExit();
       this.opponent?.update(step);
       this.companion?.update(step);
@@ -744,7 +848,8 @@ export class World {
     }
     const active = Boolean(this.duel && !isFinished(this.duel));
     const danger = Boolean(this.duel && isTelegraphing(this.duel, this.time));
-    const marker = !this.leftCell && Boolean(this.hasCellKey || (this.stage?.encounter && this.stage.encounter.kind !== 'spell' && !this.interacted && (!this.duel || active)));
+    const marker = !this.leftCell && Boolean(this.hasCellKey || this.counterweightTarget()
+      || (this.stage?.encounter && this.stage.encounter.kind !== 'spell' && !this.interacted && (!this.duel || active)));
     this.art.setFocus(this.encounterPoint() ?? this.level.focus);
     this.art.setDestination(this.approach ? undefined : this.route.at(-1));
     this.art.update(this.time, this.reduced.matches, marker, this.encounterDistance() <= encounterRange, danger);

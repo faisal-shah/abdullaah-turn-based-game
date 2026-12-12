@@ -125,6 +125,10 @@ function blocked(): boolean {
   return !reading() && requiresDuel(stages[sceneOf(progress).id]) && !requiredDuelWon;
 }
 
+function choiceLocked(index: number): boolean {
+  return !reading() && worldStatus.mode === 'exits' && (worldStatus.busy || worldStatus.lockedChoice === index);
+}
+
 function setStagedChoice(label: string): void {
   stagedChoice = label;
   game.classList.toggle('performing', Boolean(label));
@@ -149,10 +153,15 @@ function animateChoice(next: Progress | undefined, label: string, animation: num
 }
 
 function select(index: number): void {
-  if (blocked() || stagedChoice || paused() || traveling || (!reading() && !world)) return;
+  if (blocked() || choiceLocked(index) || stagedChoice || paused() || traveling || (!reading() && !world)) return;
   const scene = sceneOf(progress);
   if (scene.id === 2 && world?.hasCellKey && !reading()) {
     if (index === 0) world.interact();
+    return;
+  }
+  if (!reading() && worldStatus.mode === 'exits') {
+    const exit = worldStatus.exits.find(({ choice }) => choice === index);
+    if (exit) world?.interact(exit);
     return;
   }
   const next = choose(progress, index);
@@ -179,6 +188,12 @@ function select(index: number): void {
 function chooseInWorld(index: number): void {
   const { id } = sceneOf(progress);
   const encounter = stages[id].encounter;
+  if (worldStatus.mode === 'exits') {
+    if (reading() || choiceLocked(index) || stagedChoice || paused() || traveling) return;
+    audio.play('choice');
+    go(choose(progress, index));
+    return;
+  }
   if (id === 2 && world?.hasCellKey) {
     if (!stagedChoice && !paused() && !traveling) animateChoice(undefined, 'Unlocking the door…', world.unlockCellGate());
     return;
@@ -194,9 +209,10 @@ function chooseInWorld(index: number): void {
 
 function renderChoices(): void {
   const scene = sceneOf(progress);
-  const inCellEscape = !reading() && scene.id === 2 && world?.hasCellKey;
-  choices.hidden = Boolean(inCellEscape);
-  const buttons = (inCellEscape ? [] : scene.choices).map(({ text }, index) => {
+  const inWorldChoices = !reading() && (Boolean(stages[scene.id].exits) || (scene.id === 2 && world?.hasCellKey));
+  choices.hidden = Boolean(inWorldChoices);
+  choiceToggle.hidden = Boolean(inWorldChoices);
+  const buttons = (inWorldChoices ? [] : scene.choices).map(({ text }, index) => {
     const button = choiceButton(text, () => select(index), index + 1);
     button.disabled = blocked() || Boolean(stagedChoice) || (!reading() && !world);
     return button;
@@ -239,12 +255,15 @@ function renderInteraction(): void {
   if (status.mode === 'away' || status.mode === 'near') {
     const prefix = status.mode === 'away' ? 'Approach the marker to' : 'Use the marker to';
     worldMarker.setAttribute('aria-label', `${prefix} ${status.label.toLowerCase()}`);
+  } else if (status.mode === 'exits' && status.mechanism) {
+    worldMarker.setAttribute('aria-label', status.mechanism);
   }
   interaction.hidden = status.mode === 'quiet' && !stagedChoice && Boolean(world);
   objective.textContent = stagedChoice ? stagedChoice
     : !world ? 'Loading the 3D world…'
     : status.label;
-  if (!stagedChoice && (status.mode === 'near' || status.mode === 'lost' || (status.mode === 'exits' && status.nearest))) objective.textContent = '';
+  if (!stagedChoice && (status.mode === 'near' || status.mode === 'lost'
+    || (status.mode === 'exits' && status.nearest && status.lockedChoice === undefined))) objective.textContent = '';
   objective.hidden = !objective.textContent;
   interaction.classList.toggle('danger', status.mode === 'duel' && status.danger);
   interaction.classList.toggle('parry-time', status.mode === 'duel' && status.parryCue);
@@ -261,7 +280,9 @@ function renderInteraction(): void {
     stageState.append(health, enemy);
   }
   if (stage.fatal) stageState.textContent = '';
-  const mode = stagedChoice ? 'staged' : `${status.mode}:${status.mode === 'near' || status.mode === 'exits' ? status.label : ''}`;
+  const mode = stagedChoice ? 'staged' : status.mode === 'exits'
+    ? `exits:${status.nearest?.choice}:${status.lockedChoice}:${status.mechanism}:${status.busy}`
+    : `${status.mode}:${status.mode === 'near' ? status.label : ''}`;
   if (mode === actionMode) return;
   actionMode = mode;
   actions.replaceChildren();
@@ -272,7 +293,10 @@ function renderInteraction(): void {
   } else if (status.mode === 'near' || status.mode === 'lost') {
     actions.append(actionButton(status.mode === 'lost' ? 'Retry duel' : status.label, 'E', () => world?.interact()));
   } else if (status.mode === 'exits') {
+    if (status.busy) return;
+    if (status.mechanism) actions.append(actionButton(status.mechanism, status.nearest ? null : 'E', () => world?.useCounterweight()));
     for (const exit of status.exits) {
+      if (exit.choice === status.lockedChoice) continue;
       const nearby = status.nearest === exit;
       const label = nearby ? `Take ${exit.label.toLowerCase()}` : `Walk to ${exit.label.toLowerCase()}`;
       actions.append(actionButton(label, nearby ? 'E' : null, () => world?.interact(exit)));

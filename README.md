@@ -26,6 +26,8 @@ Use the marked passages, lever, journal and map in the 3D world to make story
 choices as you explore.
 Collect the cell key, reach the marked gate, and use it to unlock the way out.
 Walk through the open gate to reach the fork.
+At the fork, take the open passage or use Ripples to float a runestone onto
+the plate that opens the library gate.
 
 ## Run locally
 

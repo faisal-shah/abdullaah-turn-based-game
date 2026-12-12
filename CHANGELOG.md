@@ -13,6 +13,8 @@
   through the opening gate.
 - Made the cell escape playable between its animations. Collect the key, choose
   when to unlock the gate, and walk through to the corridor.
+- Added an optional Ripples puzzle at the fork, with a floating runestone and
+  a pressure plate that opens the library gate.
 - Added deeper mountain scenery, layered skies and a wider outdoor camera.
 - Added clickable world markers and removed overlapping equipment from
   character models.

@@ -45,6 +45,14 @@ describe('level layouts', () => {
         expect(canOccupy(level, point), name).toBe(true);
         expect(pathTo(level, level.spawn, point), name).toBeDefined();
       }
+      if (stage.counterweight) {
+        const { weight, plate, gate, unlockChoice } = stage.counterweight;
+        expect(pathTo(level, level.spawn, weight)).toBeDefined();
+        expect(pathTo(level, weight, plate)).toBeDefined();
+        expect(level.tiles.some((tile) => tile.piece === 'a' && tile.x === gate.x && tile.z === gate.z)).toBe(true);
+        expect(stage.exits?.some((exit) => exit.choice === unlockChoice)).toBe(true);
+        expect(stage.exits?.some((exit) => exit.choice !== unlockChoice)).toBe(true);
+      }
     }
   });
 });

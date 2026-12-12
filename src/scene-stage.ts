@@ -13,12 +13,20 @@ export interface WorldExit {
   choice: number;
 }
 
+export interface CounterweightPuzzle {
+  weight: Point;
+  plate: Point;
+  gate: Point;
+  unlockChoice: number;
+}
+
 export interface SceneStage {
   level: LevelId;
   location?: string;
   character?: Character;
   encounter?: Encounter;
   exits?: readonly WorldExit[];
+  counterweight?: CounterweightPuzzle;
   effect?: 'fire' | 'ripples' | 'summon' | 'souls' | 'loop';
   fatal?: boolean;
 }
@@ -37,10 +45,16 @@ export const stages: Record<number, SceneStage> = {
   2: { level: 'cell', encounter: worldChoice('Grab the keys', 0) },
   3: { level: 'cell', character: 'mage', encounter: mage('Speak to Imral', 'He asks you to prove yourself.') },
   4: { level: 'cell', character: 'mage', encounter: mage('Speak to Imral', 'He offers to teach you.') },
-  5: { level: 'corridors', location: 'The cell corridor', exits: [
-    { label: 'Left archway', point: { x: -4, z: -4 }, choice: 0 },
-    { label: 'Right corridor', point: { x: 4, z: -4 }, choice: 1 },
-  ] },
+  5: {
+    level: 'corridors', location: 'The cell corridor',
+    exits: [
+      { label: 'Left archway', point: { x: -4, z: -4 }, choice: 0 },
+      { label: 'Right corridor', point: { x: 4, z: -4 }, choice: 1 },
+    ],
+    counterweight: {
+      weight: { x: 2, z: 2 }, plate: { x: -4, z: 0 }, gate: { x: -4, z: -6 }, unlockChoice: 0,
+    },
+  },
   6: { level: 'cell', character: 'mage' },
   7: { level: 'yard', character: 'guard', encounter: duel('Practice sparring', true) },
   8: { level: 'yard', character: 'mage', encounter: duel('Spar with Imral') },

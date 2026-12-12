@@ -62,7 +62,14 @@ test('discovers the loop, preserves the journal and keeps scene previews separat
   await expect(page.getByRole('heading', { name: 'Silence', exact: true })).toBeVisible();
   await page.keyboard.press('1');
   await finishCellEscape(page);
-  for (const [key, id] of [['2', '12'], ['1', '25'], ['2', '38']]) {
+  await page.keyboard.press('2');
+  const right = page.getByRole('button', { name: 'Take right corridor' });
+  await expect(right).toBeVisible();
+  await expect(page.locator('#scene-index')).toHaveText('Scene 05');
+  await page.keyboard.press('2');
+  await expect(page.locator('#scene-index')).toHaveText('Scene 12');
+  await page.waitForFunction(() => window.__ready);
+  for (const [key, id] of [['1', '25'], ['2', '38']]) {
     await page.keyboard.press(key);
     await expect(page.locator('#scene-index')).toContainText(`Scene ${id}`);
     await expect(page.locator('#scene-index')).toBeVisible();
@@ -115,6 +122,20 @@ for (const [side, tool, destination] of [
 ]) {
   test(`walks the ${side} and activates “${tool}” in 3D`, async ({ page }) => {
     await open(page, '?scene=5');
+    const actions = page.locator('#actions');
+    if (side === 'left archway') {
+      await expect(page.locator('#choices')).toBeHidden();
+      await page.keyboard.press('1');
+      await expect(page.locator('#scene-index')).toHaveText('Scene 05');
+      await expect(actions.getByRole('button', { name: 'Walk to left archway' })).toBeHidden();
+      await actions.getByRole('button', { name: 'Walk to the runestone' }).click();
+      await actions.getByRole('button', { name: 'Cast Ripples', exact: true }).click();
+      await expect(page.getByText('Lifting the runestone…', { exact: true })).toBeVisible();
+      await actions.getByRole('button', { name: 'Walk to the plate' }).click();
+      await expect(actions.getByRole('button', { name: 'Set the weight down' })).toBeVisible();
+      await page.keyboard.press('KeyE');
+      await expect(page.getByText('Opening the left gate…', { exact: true })).toBeVisible();
+    }
     await page.getByRole('button', { name: `Walk to ${side}` }).click();
     await page.getByRole('button', { name: `Take ${side}` }).click();
     await page.waitForFunction(() => window.__ready);
