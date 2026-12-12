@@ -10,6 +10,7 @@ const loader = new GLTFLoader();
 const loaded = new Map<string, Promise<GLTF>>();
 const models = new Map<Prop, THREE.Group>();
 const rogueGear = ['1H_Crossbow', '2H_Crossbow', 'Throwable'];
+let shadowTexture: THREE.CanvasTexture | undefined;
 const unusedGear: Partial<Record<Character, readonly string[]>> = {
   player: rogueGear,
   hooded: rogueGear,
@@ -34,10 +35,25 @@ export async function loadProps(): Promise<void> {
 
 export function propModel(name: Prop): THREE.Group { return models.get(name)!; }
 
+function contactShadow(): THREE.CanvasTexture {
+  if (shadowTexture) return shadowTexture;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 64;
+  const context = canvas.getContext('2d')!;
+  const gradient = context.createRadialGradient(32, 32, 0, 32, 32, 31);
+  gradient.addColorStop(0, 'rgba(255,255,255,1)');
+  gradient.addColorStop(.4, 'rgba(255,255,255,.78)');
+  gradient.addColorStop(1, 'rgba(255,255,255,0)');
+  context.fillStyle = gradient;
+  context.fillRect(0, 0, 64, 64);
+  return shadowTexture = new THREE.CanvasTexture(canvas);
+}
+
 export class Actor {
   readonly object = new THREE.Group();
   private readonly mixer: THREE.AnimationMixer;
   private readonly figure: THREE.Object3D;
+  private readonly shadow: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
   private readonly hand?: THREE.Object3D;
   private readonly additions: Array<{ dispose: () => void }> = [];
   private readonly actions = new Map<AnimationName, THREE.AnimationAction>();
@@ -55,8 +71,10 @@ export class Actor {
     if (imralHood) this.dressImral(imralHood);
     const bounds = new THREE.Box3().setFromObject(figure);
     figure.position.y = -Math.min(bounds.min.y, 0);
-    const shadow = new THREE.Mesh(new THREE.CircleGeometry(.68, 24), new THREE.MeshBasicMaterial({ color: 0x080e0c, transparent: true, opacity: .43, depthWrite: false }));
-    shadow.position.y = .035;
+    const shadow = this.shadow = new THREE.Mesh(new THREE.PlaneGeometry(1.65, 1.43), new THREE.MeshBasicMaterial({
+      color: 0x080e0c, map: contactShadow(), transparent: true, opacity: .60, depthWrite: false,
+    }));
+    shadow.position.set(-.045, .036, -.02);
     shadow.rotation.x = -Math.PI / 2;
     this.object.add(shadow, figure);
     this.object.scale.setScalar(character === 'mage' ? 1.25 : 1.16);
@@ -167,9 +185,8 @@ export class Actor {
 
   dispose(): void {
     this.mixer.stopAllAction();
-    const shadow = this.object.children[0] as THREE.Mesh<THREE.CircleGeometry, THREE.MeshBasicMaterial>;
-    shadow.geometry.dispose();
-    shadow.material.dispose();
+    this.shadow.geometry.dispose();
+    this.shadow.material.dispose();
     this.additions.forEach((resource) => resource.dispose());
     this.object.removeFromParent();
   }

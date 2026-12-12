@@ -38,7 +38,7 @@ function matrix(x: number, y: number, z: number, sx: number, sy: number, sz: num
   return new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromAxisAngle(axis, angle), new THREE.Vector3(sx, sy, sz));
 }
 
-interface Torch { flame: THREE.Mesh; light?: THREE.PointLight; seed: number }
+interface Torch { flame: THREE.Mesh; light?: THREE.PointLight; seed: number; size: number }
 interface Gate { opening: Point; door: THREE.Group; light: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> }
 let glowTexture: THREE.CanvasTexture | undefined;
 
@@ -94,10 +94,10 @@ export class LevelArt {
     this.outdoors = Boolean(style.outdoors);
     this.focus = level.focus;
     this.magicBase = new THREE.Vector3(level.focus.x + 1.12, .07, level.focus.z + .45);
-    this.background = new THREE.Color(style.background);
-    this.light = new THREE.Color(style.light);
+    this.background = new THREE.Color(sceneId === 48 ? 0x927780 : style.background);
+    this.light = new THREE.Color(sceneId === 48 ? 0xdac6f0 : style.light);
     if (style.outdoors) {
-      for (const layer of landscape(level)) {
+      for (const layer of landscape(level, sceneId)) {
         this.object.add(layer);
         this.resources.push(layer.geometry, layer.material);
         if (layer instanceof THREE.InstancedMesh) this.resources.push(layer);
@@ -109,7 +109,9 @@ export class LevelArt {
       const divider = stage.level === 'corridors' && tile.x === 0 && (tile.row === 1 || tile.row === 2);
       const cellGate = stage.level === 'cell' && tile.piece === 'a' && tile.row === 0;
       const forkArch = stage.counterweight && tile.piece === 'a' && tile.row === 0;
-      if (cellGate || forkArch) {
+      if (sceneId === 48 && tile.piece === 'a') {
+        this.waystone(tile.x - 1.02, tile.z + .33);
+      } else if (cellGate || forkArch) {
         this.tile({ ...tile, piece: '.' }, level, style, false);
         if (cellGate) this.cellGate = this.buildGate(tile);
         else if (tile.x !== stage.counterweight?.gate.x) {
@@ -136,6 +138,7 @@ export class LevelArt {
     if (stage.level === 'dead-end') this.tallyMarks(-2, -5.44);
     if (sceneId === 44) this.openBook(level.focus.x, .088, level.focus.z + .72);
     if ([21, 35].includes(sceneId)) this.parchment(level.focus.x, .068, level.focus.z + .58);
+    if (sceneId === 48) this.campfire(level.focus.x - 1.04, level.focus.z + .48);
     if (sceneId === 2) {
       this.key = propModel('key').clone();
       this.key.position.set(level.focus.x, .15, level.focus.z);
@@ -253,10 +256,31 @@ export class LevelArt {
   private torch(x: number, y: number, z: number, mounted: boolean): void {
     this.model('torch', x, y, z, .77);
     if (!mounted) this.shape(box, x, .52, z + .06, .18, 1.07, .18, wood);
+    this.addFlame(x, y + .43, z + .36, 1);
+  }
+
+  private campfire(x: number, z: number): void {
+    for (let i = 0; i < 8; i++) {
+      const angle = i * Math.PI / 4;
+      this.shape(rock, x + Math.cos(angle) * .49, .11, z + Math.sin(angle) * .49, .19, .15, .16, 0x695f65, angle);
+    }
+    for (const angle of [-.70, .65, 1.93]) this.shape(box, x, .115, z, .13, .15, .65, 0x624635, angle);
+    this.addFlame(x, .38, z, 1.65);
+    this.addEmbers(x, .32, z, 0xf8a957, .052, 22);
+  }
+
+  private waystone(x: number, z: number): void {
+    this.shape(rock, x, .12, z, .57, .22, .42, 0x69606a, -.23);
+    this.shape(rock, x, .41, z + .035, .33, .49, .25, 0x5f5665, .27);
+    this.shape(rock, x + .07, .77, z, .22, .22, .23, 0x827276, .61);
+    this.shape(box, x - .018, .51, z + .234, .18, .025, .017, 0xc39876, -.25);
+  }
+
+  private addFlame(x: number, y: number, z: number, size: number): void {
     const geometry = new THREE.IcosahedronGeometry(1, 1);
     const material = new THREE.MeshBasicMaterial({ color: 0xffb85e });
     const flame = new THREE.Mesh(geometry, material);
-    flame.position.set(x, y + .43, z + .36);
+    flame.position.set(x, y, z);
     const light = this.torches.length < 4 ? new THREE.PointLight(0xffad61, 25, 8.5, 2) : undefined;
     if (light) {
       light.position.copy(flame.position).add(new THREE.Vector3(0, .15, .19));
@@ -265,11 +289,11 @@ export class LevelArt {
     const glowMaterial = new THREE.SpriteMaterial({ map: firelightTexture(), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: .67 });
     const glow = new THREE.Sprite(glowMaterial);
     glow.position.copy(flame.position);
-    glow.scale.set(1.72, 1.72, 1);
+    glow.scale.set(1.72 * size, 1.72 * size, 1);
     this.object.add(glow);
     this.object.add(flame);
     this.resources.push(geometry, material, glowMaterial);
-    this.torches.push({ flame, light, seed: x + z });
+    this.torches.push({ flame, light, seed: x + z, size });
   }
 
   private windowLight(): void {
@@ -740,16 +764,19 @@ export class LevelArt {
     if (this.magicTarget) point = this.magicBase;
     for (let i = 0; i < 3; i++) this.spells.push(this.ring(.85, .94, color, point, .13 + i * .4));
     if (kind === 'fire' || kind === 'souls') {
-      const values = new Float32Array(56 * 3);
-      const geometry = new THREE.BufferGeometry();
-      geometry.setAttribute('position', new THREE.BufferAttribute(values, 3));
-      const material = new THREE.PointsMaterial({ color, size: kind === 'fire' ? .095 : .075, transparent: true, opacity: .64, depthWrite: false, blending: THREE.AdditiveBlending });
-      this.embers = new THREE.Points(geometry, material);
-      this.embers.frustumCulled = false;
-      this.embers.position.set(point.x, this.magicTarget || kind === 'fire' ? .27 : 1.01, point.z);
-      this.resources.push(geometry, material);
-      this.object.add(this.embers);
+      this.addEmbers(point.x, this.magicTarget || kind === 'fire' ? .27 : 1.01, point.z, color, kind === 'fire' ? .095 : .075, 56);
     }
+  }
+
+  private addEmbers(x: number, y: number, z: number, color: number, size: number, count: number): void {
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(count * 3), 3));
+    const material = new THREE.PointsMaterial({ color, size, transparent: true, opacity: .64, depthWrite: false, blending: THREE.AdditiveBlending });
+    this.embers = new THREE.Points(geometry, material);
+    this.embers.frustumCulled = false;
+    this.embers.position.set(x, y, z);
+    this.resources.push(geometry, material);
+    this.object.add(this.embers);
   }
 
   update(time: number, reducedMotion: boolean, marker: boolean, near: boolean, danger?: EnemyAttack): void {
@@ -761,10 +788,10 @@ export class LevelArt {
     this.marker.position.set(this.focus.x, .067, this.focus.z);
     this.sparks.position.y = reducedMotion ? 0 : Math.sin(time * .34) * .3;
     this.sparks.rotation.y = reducedMotion ? 0 : time * .014;
-    for (const { flame, light, seed } of this.torches) {
+    for (const { flame, light, seed, size } of this.torches) {
       const flicker = reducedMotion ? 0 : Math.sin(time * 9 + seed) * .1 + Math.sin(time * 21 + seed) * .06;
-      flame.scale.set(.10 + flicker * .09, .24 + flicker * .22, .105);
-      if (light) light.intensity = 27 + flicker * 26;
+      flame.scale.set(.10 + flicker * .09, .24 + flicker * .22, .105).multiplyScalar(size);
+      if (light) light.intensity = (27 + flicker * 26) * size;
     }
     const spellFade = 1 - THREE.MathUtils.smoothstep(time, this.castUntil - .48, this.castUntil);
     this.spells.forEach((ring, i) => {
@@ -778,7 +805,7 @@ export class LevelArt {
       for (let i = 0; i < positions.count; i++) {
         const phase = (i / positions.count + (reducedMotion ? .14 : time * (.64 + i % 4 * .12))) % 1;
         const spread = .13 + phase * .49;
-        positions.setXYZ(i, Math.sin(i * 7.3 + phase) * spread, phase * (this.kind === 'fire' ? 1.7 : 2.6), Math.cos(i * 3.7 + phase) * spread);
+        positions.setXYZ(i, Math.sin(i * 7.3 + phase) * spread, phase * (this.kind === 'souls' ? 2.6 : 1.7), Math.cos(i * 3.7 + phase) * spread);
       }
       positions.needsUpdate = true;
     }

@@ -98,5 +98,8 @@ export const stages: Record<number, SceneStage> = {
   45: { level: 'enemy-castle', character: 'guard', fatal: true },
   46: { level: 'keep', character: 'guard', encounter: duel('Duel the Warlord', false, ['cleave', 'cut', 'cleave']) },
   47: { level: 'keep', character: 'mage', effect: 'summon' },
-  48: { level: 'wilds', location: 'The road to the Black Keep', character: 'hooded' },
+  48: {
+    level: 'wilds', location: 'The road to the Black Keep', character: 'hooded',
+    encounter: mage('Speak to No-name', 'No-name points toward the Black Keep.'),
+  },
 };

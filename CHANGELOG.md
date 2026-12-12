@@ -17,6 +17,8 @@
   a pressure plate that opens the library gate.
 - Gave harder duels heavy attacks with a separate cue and a counterattack
   window after dodging. Attack animations start before impact.
+- Staged No-name's roadside camp with a flickering fire, a dusk palette and
+  the Black Keep on the skyline. Added softer contact shadows under characters.
 - Added deeper mountain scenery, layered skies and a wider outdoor camera.
 - Added clickable world markers and removed overlapping equipment from
   character models.

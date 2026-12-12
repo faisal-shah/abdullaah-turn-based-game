@@ -193,7 +193,7 @@ export class World {
     this.camera.updateProjectionMatrix();
     this.hemisphere.color.copy(this.art.light);
     this.player.reset();
-    this.player.showBlades([7, 8, 15, 16, 17, 24, 29, 30, 39, 41, 42, 44, 45, 46, 48].includes(sceneId));
+    this.player.showBlades([7, 8, 15, 16, 17, 24, 29, 30, 39, 41, 42, 44, 45, 46].includes(sceneId));
     const { spawn, focus } = this.level;
     if (!continueInPlace) {
       this.player.object.position.set(spawn.x, 0, spawn.z);
@@ -222,6 +222,7 @@ export class World {
     if (sceneId === 36) opponent.style('demon');
     if (sceneId === 42 || sceneId === 46) opponent.style('warden');
     if (sceneId === 42) opponent.poseFallen();
+    if (sceneId === 48) opponent.showBlades(false);
     this.opponent = opponent;
     this.scene.add(opponent.object);
     if (sceneId === 37) {
@@ -743,7 +744,7 @@ export class World {
     this.target.lerp(this.nextTarget, fraction);
     const scale = 1 + Math.max(0, 1 - this.camera.aspect) * .68;
     this.camera.position.copy(this.target).addScaledVector(cameraOffset, scale);
-    if (this.art?.outdoors) this.camera.position.y = this.target.y + 4.25 * scale;
+    if (this.art?.outdoors) this.camera.position.y = this.target.y + (this.stageId === 48 ? 3.45 : 4.25) * scale;
     this.closeCamera.copy(this.target).addScaledVector(this.stageId === 11 ? leverOffset : pickupOffset, scale);
     this.camera.position.lerp(this.closeCamera, this.closeup);
     this.camera.lookAt(this.target);

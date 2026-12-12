@@ -11,6 +11,11 @@ const palettes: Partial<Record<Theme, Palette>> = {
   tower: { ground: 0x5b6270, path: 0x9a91a1, horizon: 0xe0a191, sky: 0x4a6099, clouds: 0xf2baac, hill: 0x62547a, sunlight: 0xffd0a4 },
 };
 
+const keepRoad: Palette = {
+  ground: 0x705567, path: 0x9b775d, horizon: 0xd49a88, sky: 0x343459,
+  clouds: 0xcaa2b5, hill: 0x594457, sunlight: 0xe5a37c,
+};
+
 function noise(x: number, z: number): number {
   const value = Math.sin(x * 127.1 + z * 311.7) * 43758.5453123;
   return value - Math.floor(value);
@@ -155,11 +160,43 @@ function treeLine(level: Level, palette: Palette): THREE.InstancedMesh<THREE.Con
   return trees;
 }
 
-export function landscape(level: Level) {
-  const palette = palettes[level.theme];
+function keepSilhouette(): THREE.InstancedMesh<THREE.BoxGeometry, THREE.MeshBasicMaterial> {
+  const keep = new THREE.InstancedMesh(new THREE.BoxGeometry(), new THREE.MeshBasicMaterial({ fog: false }), 44);
+  const transform = new THREE.Object3D();
+  const color = new THREE.Color();
+  let index = 0;
+  const block = (x: number, y: number, z: number, width: number, height: number, depth: number, tint: number) => {
+    transform.position.set(x - 15.5, y - .45, z - 31);
+    transform.scale.set(width, height, depth);
+    transform.updateMatrix();
+    keep.setMatrixAt(index, transform.matrix);
+    keep.setColorAt(index++, color.setHex(tint));
+  };
+  const stone = 0x413745;
+  block(0, 2.15, .6, 11, 4.3, 4, 0x534251);
+  block(-.4, 3.6, -1.1, 5.5, 4.8, 2.2, stone);
+  for (const [x, z, height] of [[-4.1, 1.5, 6.65], [0, -1.8, 8.7], [4.25, 1.15, 5.95]]) {
+    block(x, height / 2, z, 1.62, height, 1.72, stone);
+    block(x, height - .16, z, 1.89, .30, 1.88, 0x4d3d4e);
+    for (const side of [-1, 1]) {
+      block(x + side * .62, height + .2, z + .6, .42, .65, .52, stone);
+      block(x + side * .62, height + .2, z - .6, .42, .65, .52, stone);
+    }
+    block(x, height - 1.14, z + .872, .17, .47, .025, 0xd59b68);
+  }
+  for (let x = -3.1; x <= 3.2; x += .88) block(x, 4.45, 2.39, .42, .48, .42, 0x534251);
+  block(.48, 1.12, 2.62, 1.10, 2.2, .06, 0x352e3a);
+  keep.count = index;
+  return keep;
+}
+
+export function landscape(level: Level, sceneId: number) {
+  const roadToKeep = sceneId === 48;
+  const palette = roadToKeep ? keepRoad : palettes[level.theme];
   if (!palette) return [];
   const horizons = [backdrop(palette), ridge(palette, 2), ridge(palette, 1), ridge(palette, 0)];
   const ground = terrain(level, palette);
   if (level.theme === 'tower') ground.position.y = -9;
+  if (roadToKeep) return [...horizons, ground, keepSilhouette()];
   return level.theme === 'yard' || level.theme === 'village' ? [...horizons, ground, treeLine(level, palette)] : [...horizons, ground];
 }
