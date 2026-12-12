@@ -39,6 +39,8 @@
   after the page rustle and the writing is visible.
 - Added timber doors to the castle chase. The player pushes the left door
   open and walks through it before reaching the corpse room.
+- Made the castle guard follow the player around the pillars, with
+  distinct armored footsteps.
 - Added deeper mountain scenery, layered skies and a wider outdoor camera.
 - Added clickable world markers and removed overlapping equipment from
   character models.

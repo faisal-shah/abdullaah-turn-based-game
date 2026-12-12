@@ -96,6 +96,10 @@ interface GuardApproach {
   footstep: number;
 }
 
+interface GuardPursuit extends GuardApproach {
+  nextPath: number;
+}
+
 type CounterweightPhase = 'rest' | 'lifting' | 'carried' | 'lowering' | 'seated' | 'open';
 
 export class World {
@@ -125,6 +129,7 @@ export class World {
   private opponent?: Actor;
   private companion?: Actor;
   private guardApproach?: GuardApproach;
+  private guardPursuit?: GuardPursuit;
   private guildFarewell?: number;
   private duel?: Duel;
   private interacted = false;
@@ -209,6 +214,7 @@ export class World {
     this.interacted = false;
     this.arrival = undefined;
     this.guardApproach = undefined;
+    this.guardPursuit = undefined;
     this.guildFarewell = undefined;
     this.keyInHand = false;
     this.gateUnlocked = this.leftCell = false;
@@ -890,6 +896,43 @@ export class World {
     }
   }
 
+  private updateGuardPursuit(delta: number): void {
+    const pursuit = this.guardPursuit;
+    const guard = this.opponent;
+    if (!pursuit || !guard || !this.level) return;
+    const position = guard.object.position;
+    const player = this.player.object.position;
+    if (distance(position, player) <= 1.12) {
+      guard.object.rotation.y = Math.atan2(player.x - position.x, player.z - position.z);
+      guard.animate('idle');
+      return;
+    }
+    const reached = pursuit.route[0] && distance(position, pursuit.route[0]) < .19;
+    if (reached) pursuit.route.shift();
+    if (this.time >= pursuit.nextPath && (reached || !pursuit.route.length)) {
+      pursuit.nextPath = this.time + .31;
+      pursuit.route = pathTo(this.level, position, player) ?? [];
+      pursuit.route.push({ x: player.x, z: player.z });
+    }
+    const waypoint = pursuit.route[0];
+    if (!waypoint) return;
+    const remaining = distance(position, waypoint);
+    const fraction = remaining ? Math.min(1, 2.78 * delta / remaining) : 0;
+    const dx = waypoint.x - position.x;
+    const dz = waypoint.z - position.z;
+    if (!this.move(position, dx * fraction, dz * fraction)) {
+      if (delta > 0) pursuit.route.length = 0;
+      guard.animate('idle');
+      return;
+    }
+    guard.object.rotation.y = Math.atan2(dx, dz);
+    guard.animate('walk');
+    if (this.time >= pursuit.footstep) {
+      pursuit.footstep = this.time + .36;
+      this.events.sound('armor-step');
+    }
+  }
+
   duelAction(action: DuelAction): void {
     if (!this.duel || !this.opponent || this.paused || !this.shown) return;
     const previous = this.duel;
@@ -1062,6 +1105,9 @@ export class World {
       return;
     }
     this.player.animate(sprint ? 'run' : 'walk');
+    if (this.stageId === 10 && !this.guardPursuit) {
+      this.guardPursuit = { route: [], nextPath: this.time + .36, footstep: this.time + .58 };
+    }
     if (this.time >= this.nextFootstep) {
       this.nextFootstep = this.time + (sprint ? .255 : .37) / Math.max(throttle, .42);
       this.events.sound(this.art?.outdoors ? 'earth-step' : 'stone-step');
@@ -1109,6 +1155,7 @@ export class World {
       this.updateGuardApproach(step);
       this.updateGuildFarewell();
       this.updatePlayer(step);
+      this.updateGuardPursuit(step);
       this.updateDuel(step);
       this.player.update(step);
       this.updatePickup();

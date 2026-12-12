@@ -2,7 +2,7 @@ export type Sound =
   | 'choice' | 'interact' | 'keys' | 'door' | 'lever' | 'paper'
   | 'fire' | 'ripples' | 'spell-release' | 'school-alarm' | 'guild-echo'
   | 'strike' | 'parry' | 'hit' | 'finish' | 'dodge' | 'windup' | 'cleave'
-  | 'stone-step' | 'earth-step';
+  | 'stone-step' | 'earth-step' | 'armor-step';
 type Sweep = [from: number, to: number, volume: number, waveform: OscillatorType];
 type Noise = [frequency: number, volume: number, bandwidth?: number];
 interface Effect { duration: number; sweep?: Sweep; noise?: Noise }
@@ -28,6 +28,7 @@ const effects: Record<Sound, Effect> = {
   cleave: { duration: .34, sweep: [67, 148, .082, 'triangle'], noise: [557, .11, .95] },
   'stone-step': { duration: .078, sweep: [106, 58, .028, 'sine'], noise: [389, .11, 1.6] },
   'earth-step': { duration: .10, sweep: [85, 49, .024, 'sine'], noise: [195, .12, .9] },
+  'armor-step': { duration: .13, sweep: [113, 49, .034, 'triangle'], noise: [962, .105, 2.2] },
 };
 
 export class GameAudio {
