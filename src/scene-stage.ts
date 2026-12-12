@@ -11,6 +11,7 @@ type Encounter =
 export interface WorldExit {
   label: string;
   point: Point;
+  threshold: Point;
   choice: number;
 }
 
@@ -49,8 +50,8 @@ export const stages: Record<number, SceneStage> = {
   5: {
     level: 'corridors', location: 'The cell corridor',
     exits: [
-      { label: 'Left archway', point: { x: -4, z: -4 }, choice: 0 },
-      { label: 'Right corridor', point: { x: 4, z: -4 }, choice: 1 },
+      { label: 'Left archway', point: { x: -4, z: -4 }, threshold: { x: -4, z: -6.40 }, choice: 0 },
+      { label: 'Right corridor', point: { x: 4, z: -4 }, threshold: { x: 4, z: -6.40 }, choice: 1 },
     ],
     counterweight: {
       weight: { x: 2, z: 2 }, plate: { x: -4, z: 0 }, gate: { x: -4, z: -6 }, unlockChoice: 0,

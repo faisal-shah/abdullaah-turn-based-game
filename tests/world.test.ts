@@ -37,13 +37,17 @@ describe('level layouts', () => {
     for (const scene of scenes) {
       const stage = stages[scene.id];
       const level = loadLevel(stage.level);
-      const markers = [...(stage.exits ?? [])];
+      const markers: { point: Point; choice: number; label: string }[] = [...(stage.exits ?? [])];
       if (stage.encounter?.kind === 'choice') markers.push({ ...stage.encounter, point: stage.encounter.point ?? level.focus });
       for (const { point, choice, label } of markers) {
         const name = `Scene ${scene.id}: ${label}`;
         expect(scene.choices[choice], name).toBeDefined();
         expect(canOccupy(level, point), name).toBe(true);
         expect(pathTo(level, level.spawn, point), name).toBeDefined();
+      }
+      for (const { point, threshold, label } of stage.exits ?? []) {
+        expect(canOccupy(level, threshold), label).toBe(true);
+        expect(pathTo(level, point, threshold), label).toBeDefined();
       }
       if (stage.counterweight) {
         const { weight, plate, gate, unlockChoice } = stage.counterweight;

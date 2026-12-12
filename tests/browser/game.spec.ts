@@ -116,9 +116,9 @@ test('falls back to playable story mode when WebGL is unavailable', async ({ pag
   await expect(page.getByRole('heading', { name: 'Silence' })).toBeVisible();
 });
 
-for (const [side, tool, destination] of [
-  ['left archway', 'Pull the lever', 'Slamming the door'],
-  ['right corridor', 'Read the journal', 'The journal'],
+for (const [side, arrival, tool, destination] of [
+  ['left archway', 'The left archway', 'Pull the lever', 'Slamming the door'],
+  ['right corridor', 'The right path', 'Read the journal', 'The journal'],
 ]) {
   test(`walks the ${side} and activates “${tool}” in 3D`, async ({ page }) => {
     await open(page, '?scene=5');
@@ -138,6 +138,7 @@ for (const [side, tool, destination] of [
     }
     await page.getByRole('button', { name: `Walk to ${side}` }).click();
     await page.getByRole('button', { name: `Take ${side}` }).click();
+    await expect(page.getByRole('heading', { name: arrival, exact: true })).toBeVisible();
     await page.waitForFunction(() => window.__ready);
     const approach = page.getByRole('button', { name: 'Walk to the marker' });
     if (await approach.isVisible()) await approach.click();
@@ -152,6 +153,7 @@ test('takes the map from the corpse room with the interact key', async ({ page }
   await page.keyboard.press('KeyE');
   await expect(page.locator('#actions').getByRole('button', { name: 'Take the map', exact: true })).toBeVisible();
   await page.keyboard.press('KeyE');
+  await expect(page.getByText('Taking the map…', { exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Taking the map' })).toBeVisible();
 });
 

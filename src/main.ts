@@ -191,6 +191,10 @@ function select(index: number): void {
     animateChoice(next, 'Pulling the lever…', world.pullLever());
     return;
   }
+  if (scene.id === 21 && index === 0 && world && !reading()) {
+    animateChoice(next, 'Taking the map…', world.takeMap());
+    return;
+  }
   audio.play('choice');
   go(next);
 }
@@ -208,7 +212,7 @@ function chooseInWorld(index: number): void {
     if (!stagedChoice && !paused() && !traveling) animateChoice(undefined, 'Unlocking the door…', world.unlockCellGate());
     return;
   }
-  if (id !== 2 && id !== 11 && encounter?.kind === 'choice' && !blocked() && !stagedChoice && !paused() && !traveling) {
+  if (![2, 11, 21].includes(id) && encounter?.kind === 'choice' && !blocked() && !stagedChoice && !paused() && !traveling) {
     const next = choose(progress, index);
     if (next !== progress) {
       audio.play(id === 10 ? 'door' : 'paper');

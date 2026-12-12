@@ -40,7 +40,9 @@ const right = new THREE.Vector2(cameraOffset.z, -cameraOffset.x).normalize();
 const down = new THREE.Vector2(cameraOffset.x, cameraOffset.z).normalize();
 const encounterRange = 2.75;
 const exitRange = 1.45;
+const thresholdRange = .28;
 const pickupRange = .96;
+const mapRange = .75;
 const gateRange = .62;
 const counterweightRange = 1.4;
 
@@ -56,6 +58,13 @@ interface LeverPull {
   resolve: (completed: boolean) => void;
   started?: number;
   sounded?: boolean;
+}
+
+interface MapPickup {
+  point: Point;
+  resolve: (completed: boolean) => void;
+  started?: number;
+  rustled?: boolean;
 }
 
 interface ImralArrival {
@@ -109,10 +118,12 @@ export class World {
   private nextAmbientCheck = 0;
   private pickup?: KeyPickup;
   private lever?: LeverPull;
+  private mapPickup?: MapPickup;
   private arrival?: ImralArrival;
   private keyInHand = false;
   private gateUnlocked = false;
   private leftCell = false;
+  private passedThroughExit = false;
   private counterweightPhase: CounterweightPhase = 'rest';
   private counterweightStarted = 0;
   private counterweightAngle = 0;
@@ -123,7 +134,7 @@ export class World {
   private get counterweightMoving(): boolean {
     return this.counterweightPhase === 'lifting' || this.counterweightPhase === 'lowering' || this.counterweightPhase === 'seated';
   }
-  private get performing(): boolean { return Boolean(this.pickup || this.lever || this.counterweightMoving); }
+  private get performing(): boolean { return Boolean(this.pickup || this.lever || this.mapPickup || this.counterweightMoving); }
   get hasCellKey(): boolean { return this.stageId === 2 && this.keyInHand; }
 
   isLockedChoice(sceneId: number, choice: number): boolean {
@@ -162,6 +173,7 @@ export class World {
     const change = ++this.change;
     this.finishPickup(false);
     this.finishLever(false);
+    this.finishMapPickup(false);
     const continueInPlace = keepPosition && this.stage?.level === stage.level;
     this.stage = stage;
     this.stageId = sceneId;
@@ -169,6 +181,7 @@ export class World {
     this.arrival = undefined;
     this.keyInHand = false;
     this.gateUnlocked = this.leftCell = false;
+    this.passedThroughExit = false;
     this.counterweightPhase = 'rest';
     this.closeup = 0;
     this.wakeAt = this.wakingUntil = 0;
@@ -249,6 +262,7 @@ export class World {
     if (!visible) {
       this.finishPickup(true);
       this.finishLever(true);
+      this.finishMapPickup(true);
       this.clearInput();
     }
   }
@@ -298,7 +312,8 @@ export class World {
     if (!destination || Math.abs(destination.x) > this.level.width / 2 || Math.abs(destination.z) > this.level.depth / 2) return;
     const mechanism = this.counterweightTarget();
     if (mechanism && distance(mechanism, destination) < .82) { this.useCounterweight(); return; }
-    const exit = this.stage?.exits?.find(({ point }) => distance(point, destination) < .8);
+    const exit = this.stage?.exits?.find(({ point, threshold }) =>
+      distance(point, destination) < .8 || distance(threshold, destination) < .8);
     if (exit) { this.interact(exit); return; }
     const marker = this.encounterPoint();
     if (marker && this.stage?.encounter && this.stage.encounter.kind !== 'spell' && !this.duel
@@ -318,6 +333,7 @@ export class World {
     if (mechanism) return mechanism;
     const gate = this.cellGateTarget();
     if (gate) return gate;
+    if (this.stageId === 21) return this.art?.mapPosition;
     const encounter = this.stage?.encounter;
     if (encounter && 'point' in encounter && encounter.point) return encounter.point;
     return this.opponent?.object.position ?? this.level?.focus;
@@ -355,7 +371,7 @@ export class World {
   }
 
   interact(selectedExit?: WorldExit): void {
-    if (this.paused || !this.shown || this.performing || this.leftCell) return;
+    if (this.paused || !this.shown || this.performing || this.leftCell || this.passedThroughExit) return;
     const gate = this.art?.cellExit;
     const gateTarget = this.cellGateTarget();
     if (gate && gateTarget) {
@@ -373,7 +389,7 @@ export class World {
     if (exit && this.stage?.exits?.includes(exit)) {
       if (this.isLockedChoice(this.stageId, exit.choice)) return;
       if (distance(this.player.object.position, exit.point) > exitRange) this.walkToMarker(exit.point, exitRange);
-      else { this.stopWalking(); this.events.choice(exit.choice); }
+      else this.walkToMarker(exit.threshold, thresholdRange + .12);
       return;
     }
     const encounter = this.stage?.encounter;
@@ -390,7 +406,10 @@ export class World {
       return;
     }
     this.stopWalking();
-    if (encounter.kind === 'choice' && (this.stageId === 2 || this.stageId === 11)) { this.events.choice(encounter.choice); return; }
+    if (encounter.kind === 'choice' && [2, 11, 21].includes(this.stageId)) {
+      this.events.choice(encounter.choice);
+      return;
+    }
     if (encounter.kind === 'duel') {
       if (!this.opponent) return;
       const enemyHealth = this.stageId === 7 ? 4 : this.stageId === 44 ? 7 : 5;
@@ -582,6 +601,17 @@ export class World {
     this.events.leaveCell();
   }
 
+  private checkPassages(): void {
+    if (this.passedThroughExit || !this.stage?.exits) return;
+    const player = this.player.object.position;
+    const exit = this.stage.exits.find(({ choice, threshold }) =>
+      !this.isLockedChoice(this.stageId, choice) && distance(player, threshold) <= thresholdRange);
+    if (!exit) return;
+    this.passedThroughExit = true;
+    this.clearInput();
+    this.events.choice(exit.choice);
+  }
+
   pullLever(): Promise<boolean> {
     const point = this.encounterPoint();
     if (this.stageId !== 11 || !point || this.performing || !this.shown || this.paused) return Promise.resolve(false);
@@ -618,6 +648,46 @@ export class World {
     }
     this.art.animateTrolley(THREE.MathUtils.smoothstep(elapsed, .24, .65), THREE.MathUtils.smoothstep(elapsed, .56, 1.53));
     if (elapsed > 1.74) this.finishLever(true);
+  }
+
+  takeMap(): Promise<boolean> {
+    const point = this.art?.mapPosition;
+    if (this.stageId !== 21 || !point || this.performing || !this.shown || this.paused) return Promise.resolve(false);
+    this.clearInput();
+    if (!this.walkToMarker(point, mapRange)) return Promise.resolve(false);
+    return new Promise((resolve) => { this.mapPickup = { point, resolve }; });
+  }
+
+  private finishMapPickup(completed: boolean): void {
+    const pickup = this.mapPickup;
+    this.mapPickup = undefined;
+    pickup?.resolve(completed);
+  }
+
+  private updateMapPickup(): void {
+    const pickup = this.mapPickup;
+    if (!pickup || !this.art) return;
+    const player = this.player.object;
+    if (pickup.started === undefined) {
+      if (distance(player.position, pickup.point) > mapRange) {
+        if (!this.route.length) this.finishMapPickup(false);
+        return;
+      }
+      this.stopWalking();
+      player.rotation.y = Math.atan2(pickup.point.x - player.position.x, pickup.point.z - player.position.z);
+      this.player.animate('pickup', true);
+      pickup.started = this.time;
+      this.interacted = true;
+    }
+    const elapsed = this.time - pickup.started;
+    const duration = this.player.duration('pickup');
+    const grasp = duration * .45;
+    if (elapsed >= grasp && !pickup.rustled) {
+      this.events.sound('paper');
+      pickup.rustled = true;
+    }
+    this.art.liftMap(this.player.keyHandPosition(this.keyHand), player.rotation.y, THREE.MathUtils.smoothstep(elapsed, grasp, grasp + .23));
+    if (elapsed > duration + .35) this.finishMapPickup(true);
   }
 
   private updateArrival(): void {
@@ -736,10 +806,12 @@ export class World {
   private followCamera(fraction: number): void {
     if (!this.level) return;
     const p = this.player.object.position;
-    const close = this.pickup?.phase === 'take' || this.pickup?.phase === 'unlock' || this.lever?.started !== undefined;
+    const close = this.pickup?.phase === 'take' || this.pickup?.phase === 'unlock'
+      || this.lever?.started !== undefined || this.mapPickup?.started !== undefined;
     this.closeup = THREE.MathUtils.lerp(this.closeup, close && !this.reduced.matches ? 1 : 0, fraction);
     const targetHeight = this.camera.aspect > 1.7 ? .72 : .95;
-    const focus = this.lever?.point ?? (this.pickup?.phase === 'unlock' ? this.art?.cellExit : undefined) ?? this.level.focus;
+    const focus = this.lever?.point ?? this.mapPickup?.point
+      ?? (this.pickup?.phase === 'unlock' ? this.art?.cellExit : undefined) ?? this.level.focus;
     this.nextTarget.set(p.x * .62 + focus.x * .27, targetHeight, p.z * .62 + focus.z * .27);
     this.target.lerp(this.nextTarget, fraction);
     const scale = 1 + Math.max(0, 1 - this.camera.aspect) * .68;
@@ -772,7 +844,8 @@ export class World {
       }
       return;
     }
-    if (this.time < this.wakingUntil || (this.pickup && this.pickup.phase !== 'approach') || this.lever?.started !== undefined || this.counterweightMoving) return;
+    if (this.time < this.wakingUntil || (this.pickup && this.pickup.phase !== 'approach')
+      || this.lever?.started !== undefined || this.mapPickup?.started !== undefined || this.counterweightMoving) return;
     const x = Number(this.keys.has('KeyD') || this.keys.has('ArrowRight')) - Number(this.keys.has('KeyA') || this.keys.has('ArrowLeft'));
     const z = Number(this.keys.has('KeyS') || this.keys.has('ArrowDown')) - Number(this.keys.has('KeyW') || this.keys.has('ArrowUp'));
     const player = this.player.object;
@@ -854,8 +927,10 @@ export class World {
       this.player.update(step);
       this.updatePickup();
       this.updateLever();
+      this.updateMapPickup();
       this.updateCounterweight();
       this.checkCellExit();
+      this.checkPassages();
       this.opponent?.update(step);
       this.companion?.update(step);
     }
@@ -880,6 +955,7 @@ export class World {
     this.change++;
     this.finishPickup(false);
     this.finishLever(false);
+    this.finishMapPickup(false);
     this.resize.disconnect();
     this.renderer.domElement.removeEventListener('webglcontextlost', this.contextLost);
     this.renderer.setAnimationLoop(null);

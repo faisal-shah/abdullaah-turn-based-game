@@ -74,6 +74,7 @@ export class LevelArt {
   private readonly exits: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>[] = [];
   private readonly key?: THREE.Group;
   private readonly keyStart?: THREE.Vector3;
+  private readonly map?: { sheet: THREE.Group; floor: THREE.Vector3 };
   private keyHeld = false;
   private cellGate?: Gate;
   private counterweight?: {
@@ -137,7 +138,7 @@ export class LevelArt {
     }
     if (stage.level === 'dead-end') this.tallyMarks(-2, -5.44);
     if (sceneId === 44) this.openBook(level.focus.x, .088, level.focus.z + .72);
-    if ([21, 35].includes(sceneId)) this.parchment(level.focus.x, .068, level.focus.z + .58);
+    if ([21, 35].includes(sceneId)) this.map = this.parchment(level.focus.x, .075, level.focus.z + .58);
     if (sceneId === 48) this.campfire(level.focus.x - 1.04, level.focus.z + .48);
     if (sceneId === 2) {
       this.key = propModel('key').clone();
@@ -524,10 +525,26 @@ export class LevelArt {
     }
   }
 
-  private parchment(x: number, y: number, z: number): void {
-    this.shape(box, x, y, z, .51, .03, .69, 0xc5a36e);
-    this.shape(box, x - .08, y + .021, z - .05, .027, .006, .34, 0x7a5e3e, -.28);
-    this.shape(box, x + .05, y + .021, z + .14, .23, .006, .024, 0x7a5e3e, -.34);
+  private parchment(x: number, y: number, z: number): { sheet: THREE.Group; floor: THREE.Vector3 } {
+    const sheet = new THREE.Group();
+    const floor = new THREE.Vector3(x, y, z);
+    const paper = new THREE.MeshLambertMaterial({ color: 0xd5b684 });
+    const ink = new THREE.MeshLambertMaterial({ color: 0x765537 });
+    const stroke = (material: THREE.Material, ox: number, oy: number, oz: number, width: number, height: number, length: number, angle = 0) => {
+      const piece = new THREE.Mesh(box, material);
+      piece.position.set(ox, oy, oz);
+      piece.scale.set(width, height, length);
+      piece.rotation.y = angle;
+      sheet.add(piece);
+    };
+    stroke(paper, 0, 0, 0, .55, .03, .71);
+    stroke(ink, -.11, .018, -.04, .022, .006, .33, -.28);
+    stroke(ink, .02, .018, .12, .29, .006, .022, -.18);
+    stroke(ink, .14, .018, -.15, .11, .006, .11, Math.PI / 4);
+    sheet.position.copy(floor);
+    this.resources.push(paper, ink);
+    this.object.add(sheet);
+    return { sheet, floor };
   }
 
   private well(x: number, z: number): void {
@@ -829,6 +846,15 @@ export class LevelArt {
   setDestination(point?: Point): void {
     this.destination.visible = Boolean(point);
     if (point) this.destination.position.set(point.x, .08, point.z);
+  }
+
+  get mapPosition(): Point | undefined { return this.map?.floor; }
+
+  liftMap(hand: THREE.Vector3, heading: number, amount: number): void {
+    if (!this.map) return;
+    const { floor, sheet } = this.map;
+    sheet.position.lerpVectors(floor, hand, amount);
+    sheet.rotation.set(-.65 * amount, heading * amount, -.22 * amount);
   }
 
   holdKey(hand: THREE.Vector3, amount: number): void {
