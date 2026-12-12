@@ -23,6 +23,8 @@
   into the player's hand during its pickup animation.
 - Shortened Adventure choices in the opening and key branches, with the
   original phrasing available through Read story.
+- Animated Combustion and Ripples from the player's hand to the practice
+  crate, with separate casting and impact sounds.
 - Added deeper mountain scenery, layered skies and a wider outdoor camera.
 - Added clickable world markers and removed overlapping equipment from
   character models.

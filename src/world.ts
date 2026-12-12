@@ -67,6 +67,14 @@ interface MapPickup {
   rustled?: boolean;
 }
 
+interface PracticeCast {
+  word: 'fire' | 'ripples';
+  started: number;
+  resolve: (completed: boolean) => void;
+  flight?: { origin: THREE.Vector3; started: number; duration: number };
+  landed?: boolean;
+}
+
 interface ImralArrival {
   gate: Point;
   started: number;
@@ -119,6 +127,7 @@ export class World {
   private pickup?: KeyPickup;
   private lever?: LeverPull;
   private mapPickup?: MapPickup;
+  private practiceCast?: PracticeCast;
   private arrival?: ImralArrival;
   private keyInHand = false;
   private gateUnlocked = false;
@@ -134,7 +143,9 @@ export class World {
   private get counterweightMoving(): boolean {
     return this.counterweightPhase === 'lifting' || this.counterweightPhase === 'lowering' || this.counterweightPhase === 'seated';
   }
-  private get performing(): boolean { return Boolean(this.pickup || this.lever || this.mapPickup || this.counterweightMoving); }
+  private get performing(): boolean {
+    return Boolean(this.pickup || this.lever || this.mapPickup || this.practiceCast || this.counterweightMoving);
+  }
   get hasCellKey(): boolean { return this.stageId === 2 && this.keyInHand; }
 
   isLockedChoice(sceneId: number, choice: number): boolean {
@@ -174,6 +185,7 @@ export class World {
     this.finishPickup(false);
     this.finishLever(false);
     this.finishMapPickup(false);
+    this.finishCast(false);
     const continueInPlace = keepPosition && this.stage?.level === stage.level;
     this.stage = stage;
     this.stageId = sceneId;
@@ -263,6 +275,7 @@ export class World {
       this.finishPickup(true);
       this.finishLever(true);
       this.finishMapPickup(true);
+      this.finishCast(true);
       this.clearInput();
     }
   }
@@ -492,10 +505,47 @@ export class World {
     if (open === 1) this.counterweightPhase = 'open';
   }
 
-  cast(word: 'fire' | 'ripples'): void {
-    if (!this.level || !this.art) return;
+  cast(word: 'fire' | 'ripples'): Promise<boolean> {
+    if (this.stage?.encounter?.kind !== 'spell' || !this.art || this.performing || !this.shown || this.paused) return Promise.resolve(false);
+    this.clearInput();
+    const target = this.art.practiceTarget;
+    const player = this.player.object;
+    player.rotation.y = Math.atan2(target.x - player.position.x, target.z - player.position.z);
     this.player.animate('spell', true);
-    this.art.spell(word, this.level.focus, this.time);
+    return new Promise((resolve) => { this.practiceCast = { word, started: this.time, resolve }; });
+  }
+
+  private finishCast(completed: boolean): void {
+    const cast = this.practiceCast;
+    this.practiceCast = undefined;
+    if (!cast) return;
+    this.art?.hideSpellBolt();
+    cast.resolve(completed);
+  }
+
+  private updateCast(): void {
+    const cast = this.practiceCast;
+    const art = this.art;
+    if (!cast || !art || this.time - cast.started < .30) return;
+    if (!cast.flight) {
+      const origin = this.player.keyHandPosition(new THREE.Vector3());
+      const duration = THREE.MathUtils.clamp(distance(origin, art.practiceTarget) / 9.2, .37, 1.05);
+      cast.flight = { origin, duration, started: this.time };
+      this.events.sound('spell-release');
+    }
+    const { origin, duration, started } = cast.flight;
+    const elapsed = this.time - started;
+    if (elapsed < duration) {
+      art.moveSpellBolt(cast.word, origin, elapsed / duration);
+      return;
+    }
+    if (!cast.landed) {
+      art.hideSpellBolt();
+      art.spell(cast.word, art.practiceTarget, this.time);
+      this.events.sound(cast.word);
+      cast.landed = true;
+    }
+    if (elapsed > duration + .63) this.finishCast(true);
   }
 
   pullKeys(): Promise<boolean> {
@@ -845,7 +895,7 @@ export class World {
       return;
     }
     if (this.time < this.wakingUntil || (this.pickup && this.pickup.phase !== 'approach')
-      || this.lever?.started !== undefined || this.mapPickup?.started !== undefined || this.counterweightMoving) return;
+      || this.lever?.started !== undefined || this.mapPickup?.started !== undefined || this.practiceCast || this.counterweightMoving) return;
     const x = Number(this.keys.has('KeyD') || this.keys.has('ArrowRight')) - Number(this.keys.has('KeyA') || this.keys.has('ArrowLeft'));
     const z = Number(this.keys.has('KeyS') || this.keys.has('ArrowDown')) - Number(this.keys.has('KeyW') || this.keys.has('ArrowUp'));
     const player = this.player.object;
@@ -928,6 +978,7 @@ export class World {
       this.updatePickup();
       this.updateLever();
       this.updateMapPickup();
+      this.updateCast();
       this.updateCounterweight();
       this.checkCellExit();
       this.checkPassages();
@@ -956,6 +1007,7 @@ export class World {
     this.finishPickup(false);
     this.finishLever(false);
     this.finishMapPickup(false);
+    this.finishCast(false);
     this.resize.disconnect();
     this.renderer.domElement.removeEventListener('webglcontextlost', this.contextLost);
     this.renderer.setAnimationLoop(null);

@@ -178,9 +178,7 @@ function select(index: number): void {
   if (next === progress) return;
   if (scene.id === 9 && world && !reading()) {
     const word = scene.choices[index].target === 19 ? 'fire' : 'ripples';
-    world.cast(word);
-    audio.play(word);
-    animateChoice(next, 'Casting…', 850);
+    animateChoice(next, 'Casting…', world.cast(word));
     return;
   }
   if (scene.id === 2 && index === 0 && world && !reading()) {

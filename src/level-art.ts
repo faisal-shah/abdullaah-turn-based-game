@@ -40,6 +40,7 @@ function matrix(x: number, y: number, z: number, sx: number, sy: number, sz: num
 
 interface Torch { flame: THREE.Mesh; light?: THREE.PointLight; seed: number; size: number }
 interface Gate { opening: Point; door: THREE.Group; light: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> }
+interface SpellBolt { root: THREE.Group; light: THREE.MeshBasicMaterial; trail: THREE.MeshBasicMaterial }
 let glowTexture: THREE.CanvasTexture | undefined;
 
 function firelightTexture(): THREE.CanvasTexture {
@@ -84,6 +85,8 @@ export class LevelArt {
   private trolleyArt?: { root: THREE.Group; handle: THREE.Group; wheels: THREE.Group[]; x: number; z: number };
   private readonly magicTarget?: THREE.Group;
   private readonly magicBase: THREE.Vector3;
+  private crateScorched = false;
+  private readonly spellBolt?: SpellBolt;
   private kind?: 'fire' | 'ripples' | 'souls';
   private castAt = -Infinity;
   private castUntil = Infinity;
@@ -154,6 +157,7 @@ export class LevelArt {
       if (sceneId === 19) this.scorchCrate();
       this.object.add(this.magicTarget);
     }
+    if (stage.encounter?.kind === 'spell') this.spellBolt = this.buildSpellBolt();
     if (sceneId === 43) this.shape(cylinder, level.focus.x, .082, level.focus.z, .19, .028, .19, 0xa58954);
     if (stage.effect === 'summon') this.summoning(level.focus);
     if (stage.effect === 'ripples' || stage.effect === 'loop') this.spell('ripples', level.focus);
@@ -754,6 +758,7 @@ export class LevelArt {
   }
 
   private scorchCrate(): void {
+    this.crateScorched = true;
     this.magicTarget?.traverse((part) => {
       if (part instanceof THREE.Mesh && part.material instanceof THREE.MeshStandardMaterial) {
         const material = part.material.clone();
@@ -762,7 +767,6 @@ export class LevelArt {
         this.resources.push(material);
       }
     });
-    this.magicTarget?.scale.set(.56, .41, .57);
   }
 
   spell(kind: 'fire' | 'ripples' | 'souls', point: Point, now?: number, duration?: number): void {
@@ -783,6 +787,46 @@ export class LevelArt {
     if (kind === 'fire' || kind === 'souls') {
       this.addEmbers(point.x, this.magicTarget || kind === 'fire' ? .27 : 1.01, point.z, color, kind === 'fire' ? .095 : .075, 56);
     }
+  }
+
+  private buildSpellBolt(): SpellBolt {
+    const root = new THREE.Group();
+    const geometry = new THREE.SphereGeometry(1, 10, 8);
+    const light = new THREE.MeshBasicMaterial();
+    const trail = new THREE.MeshBasicMaterial({
+      transparent: true, opacity: .38, blending: THREE.AdditiveBlending, depthWrite: false,
+    });
+    const core = new THREE.Mesh(geometry, light);
+    core.scale.set(.11, .11, .16);
+    const halo = new THREE.Mesh(geometry, trail);
+    halo.scale.set(.22, .22, .25);
+    const wake = new THREE.Mesh(geometry, trail);
+    wake.scale.set(.075, .075, .40);
+    wake.position.z = -.31;
+    root.add(core, halo, wake);
+    root.visible = false;
+    this.object.add(root);
+    this.resources.push(geometry, light, trail);
+    return { root, light, trail };
+  }
+
+  get practiceTarget(): Point { return this.magicBase; }
+
+  moveSpellBolt(word: 'fire' | 'ripples', origin: THREE.Vector3, progress: number): void {
+    const bolt = this.spellBolt;
+    if (!bolt) return;
+    const { root, light, trail } = bolt;
+    root.visible = true;
+    root.position.lerpVectors(origin, this.magicBase, progress);
+    root.position.y += .57 * progress + Math.sin(progress * Math.PI) * .57;
+    root.rotation.y = Math.atan2(this.magicBase.x - origin.x, this.magicBase.z - origin.z);
+    root.scale.setScalar(.77 + Math.sin(progress * Math.PI) * .42);
+    light.color.setHex(word === 'fire' ? 0xffd493 : 0xc6f0fb);
+    trail.color.setHex(word === 'fire' ? 0xf88a4a : 0x74d7ff);
+  }
+
+  hideSpellBolt(): void {
+    if (this.spellBolt) this.spellBolt.root.visible = false;
   }
 
   private addEmbers(x: number, y: number, z: number, color: number, size: number, count: number): void {
@@ -830,6 +874,11 @@ export class LevelArt {
       const lift = Math.min(1, (time - this.castAt) * 2.6);
       this.magicTarget.position.set(this.magicBase.x + lift * .64, this.magicBase.y + lift * (1.1 + (reducedMotion ? 0 : Math.sin(time * 3) * .17)), this.magicBase.z);
       this.magicTarget.rotation.set(lift * .26, reducedMotion ? .4 : time * .57, lift * -.25);
+    }
+    if (this.magicTarget && this.kind === 'fire') {
+      const burn = THREE.MathUtils.smoothstep(time - this.castAt, .15, .56);
+      if (burn > .18 && !this.crateScorched) this.scorchCrate();
+      this.magicTarget.scale.set(.62 - .06 * burn, .62 - .21 * burn, .62 - .05 * burn);
     }
     if (this.key && !this.keyHeld) this.key.rotation.y = reducedMotion ? .5 : time * .9;
   }

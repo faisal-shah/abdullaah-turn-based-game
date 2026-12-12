@@ -56,6 +56,7 @@ test('loads the production build at the Pages subpath, branches and saves', asyn
   await page.keyboard.press('1');
   await page.waitForFunction(() => window.__ready);
   await page.getByRole('button', { name: 'Say "Ripples!"' }).click();
+  await expect(page.getByText('Casting…', { exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: '"Ripples!"' })).toBeVisible();
   expect(errors).toEqual([]);
 });
@@ -259,6 +260,7 @@ test('fits landscape phone controls and supports touch choices and movement', as
   await expect(page.getByRole('button', { name: 'Say "Combustion!"' })).toBeHidden();
   await page.getByRole('button', { name: 'Choices', exact: true }).tap();
   await page.getByRole('button', { name: 'Say "Combustion!"' }).tap();
+  await expect(page.getByText('Casting…', { exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: '"Combustion!"' })).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByRole('button', { name: 'Move down' })).toBeVisible();
