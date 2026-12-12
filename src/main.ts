@@ -372,6 +372,7 @@ function applyView(): void {
   renderInteraction();
   creatingWorld = import('./world').then(({ World }) => World.create(viewport, {
     status: acceptWorldStatus, choice: chooseInWorld, sound: (event) => audio.play(event),
+    actionStatus: (label) => { if (stagedChoice) { setStagedChoice(label); renderInteraction(); } },
     ambient: (outdoors, fire) => audio.ambience(outdoors, fire), unavailable: worldFailed,
     marker: showWorldMarker,
   })).then((created) => {

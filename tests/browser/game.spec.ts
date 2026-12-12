@@ -51,7 +51,7 @@ test('discovers the loop, preserves the journal and keeps scene previews separat
   await expect(page.getByRole('button', { name: 'Journal 1' })).toBeVisible();
 });
 
-test('fills the window and shows the key pickup before traveling', async ({ page }) => {
+test('fills the window and animates the key pickup, unlock, and exit', async ({ page }) => {
   await open(page, '?scene=2');
   const viewport = await page.locator('#viewport').boundingBox();
   expect(viewport).toEqual({ x: 0, y: 0, ...page.viewportSize() });
@@ -62,6 +62,7 @@ test('fills the window and shows the key pickup before traveling', async ({ page
   await page.getByRole('button', { name: /Grab the keys quietly/ }).click();
   await expect(page.getByText('Picking up the keys…', { exact: true })).toBeVisible();
   await expect(page.locator('#scene-index')).toHaveText('Scene 02');
+  await expect(page.getByText('Unlocking the door…', { exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'The keys', exact: true })).toBeVisible();
 });
 

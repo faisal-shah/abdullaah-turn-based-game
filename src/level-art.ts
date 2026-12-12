@@ -72,6 +72,7 @@ export class LevelArt {
   private readonly key?: THREE.Group;
   private readonly keyStart?: THREE.Vector3;
   private keyHeld = false;
+  private cellGate?: { opening: Point; door: THREE.Group };
   private readonly magicTarget?: THREE.Group;
   private readonly magicBase: THREE.Vector3;
   private kind?: 'fire' | 'ripples' | 'souls';
@@ -98,7 +99,10 @@ export class LevelArt {
     if (level.theme === 'tower') this.shape(box, 0, -2.46, 0, level.width - .52, 3.7, level.depth - .52, 0x44474d);
     for (const tile of level.tiles) {
       const divider = stage.level === 'corridors' && tile.x === 0 && (tile.row === 1 || tile.row === 2);
-      this.tile(tile, level, style, divider);
+      if (stage.level === 'cell' && tile.piece === 'a' && tile.row === 0) {
+        this.tile({ ...tile, piece: '.' }, level, style, false);
+        this.buildCellGate(tile);
+      } else this.tile(tile, level, style, divider);
     }
     if (stage.level === 'cell') this.model('chest', -5.7, 0, -.8, .67, .67, .67, .24);
 
@@ -450,6 +454,44 @@ export class LevelArt {
     this.shape(rock, x, .34, z - .43, .16, .12, .15, 0xb5a788);
     this.shape(box, x - .065, .33, z + .15, .10, .055, .53, 0x9a917c, angle - .12);
     this.shape(box, x + .075, .33, z + .15, .10, .055, .53, 0x9a917c, angle + .12);
+  }
+
+  private buildCellGate(opening: Point): void {
+    const { x, z } = opening;
+    for (const side of [-1, 1]) {
+      this.shape(box, x + side * .80, 1.20, z, .36, 2.38, .66, 0x627571);
+      this.shape(box, x + side * .80, .16, z + .015, .46, .28, .75, 0x4b5c5a);
+      this.shape(box, x + side * .80, 1.93, z + .02, .42, .25, .73, 0x4b5c5a);
+    }
+    this.shape(box, x, 2.40, z, 1.98, .35, .69, 0x6c7c78);
+    this.shape(box, x, 2.62, z, 2, .12, .77, 0x4b5c5a);
+    const door = new THREE.Group();
+    door.position.set(x - .72, 0, z + .24);
+    const metal = new THREE.MeshLambertMaterial({ color: 0x314441 });
+    const brass = new THREE.MeshLambertMaterial({ color: 0xc19a56 });
+    this.resources.push(metal, brass);
+    const bar = (ox: number, y: number, width: number, height: number, material = metal) => {
+      const part = new THREE.Mesh(box, material);
+      part.position.set(ox, y, .01);
+      part.scale.set(width, height, .09);
+      door.add(part);
+    };
+    for (let i = 0; i < 6; i++) bar(.04 + i * .274, 1.12, .063, 2.19);
+    for (const y of [.28, 1.05, 1.91]) bar(.72, y, 1.43, .095);
+    bar(1.29, 1.08, .19, .24, brass);
+    this.object.add(door);
+    this.cellGate = { opening, door };
+  }
+
+  get cellExit(): Point | undefined { return this.cellGate?.opening; }
+
+  openCellGate(amount: number): void {
+    if (this.cellGate) this.cellGate.door.rotation.y = amount * 1.42;
+  }
+
+  blocksCellGate(point: Point): boolean {
+    const gate = this.cellGate;
+    return Boolean(gate && gate.door.rotation.y < 1 && Math.abs(point.x - gate.opening.x) < .96 && point.z < gate.opening.z + .56);
   }
 
   private ring(inner: number, outer: number, color: number, point: Point, y = .063): THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial> {

@@ -14,6 +14,7 @@ export type WorldStatus =
 
 interface WorldEvents {
   status: (status: WorldStatus) => void;
+  actionStatus: (label: string) => void;
   choice: (index: number) => void;
   sound: (event: Sound) => void;
   ambient: (outdoors: boolean, fire: number) => void;
@@ -41,7 +42,9 @@ const pickupRange = .96;
 
 interface KeyPickup {
   resolve: (completed: boolean) => void;
-  started?: number;
+  phase: 'approach' | 'take' | 'gate' | 'unlock' | 'leave';
+  started: number;
+  latchHeard?: boolean;
 }
 
 export class World {
@@ -343,7 +346,7 @@ export class World {
     if (this.stageId !== 2 || !this.level || this.pickup || !this.shown || this.paused) return Promise.resolve(false);
     this.clearInput();
     if (!this.walkToMarker(this.level.focus, pickupRange)) return Promise.resolve(false);
-    return new Promise((resolve) => { this.pickup = { resolve }; });
+    return new Promise((resolve) => { this.pickup = { resolve, phase: 'approach', started: this.time }; });
   }
 
   private finishPickup(completed: boolean): void {
@@ -355,33 +358,67 @@ export class World {
   private updatePickup(): void {
     if (!this.level || !this.art) return;
     const pickup = this.pickup;
-    if (!pickup) {
-      if (this.keyInHand) this.art.holdKey(this.player.keyHandPosition(this.keyHand), 1);
-      return;
-    }
-    if (pickup.started === undefined) {
-      const position = this.player.object.position;
-      const key = this.level.focus;
-      if (distance(position, key) > pickupRange) {
+    if (this.keyInHand && pickup?.phase !== 'take') this.art.holdKey(this.player.keyHandPosition(this.keyHand), 1);
+    if (!pickup) return;
+    const player = this.player.object;
+    const key = this.level.focus;
+    const elapsed = this.time - pickup.started;
+    if (pickup.phase === 'approach') {
+      if (distance(player.position, key) > pickupRange) {
         if (!this.route.length) this.finishPickup(false);
         return;
       }
       this.stopWalking();
       this.interacted = true;
-      this.player.object.rotation.y = Math.atan2(key.x - position.x, key.z - position.z);
+      player.rotation.y = Math.atan2(key.x - player.position.x, key.z - player.position.z);
       this.player.animate('pickup', true);
+      pickup.phase = 'take';
       pickup.started = this.time;
+      return;
     }
-    const duration = this.player.duration('pickup');
-    const elapsed = this.time - pickup.started;
-    const grasp = duration * .45;
-    if (elapsed >= grasp) {
-      if (!this.keyInHand) this.events.sound('keys');
-      this.keyInHand = true;
-      const lift = THREE.MathUtils.smoothstep(elapsed, grasp, grasp + .21);
-      this.art.holdKey(this.player.keyHandPosition(this.keyHand), lift);
+    const gate = this.art.cellExit;
+    if (pickup.phase === 'take') {
+      const duration = this.player.duration('pickup');
+      const grasp = duration * .45;
+      if (elapsed >= grasp) {
+        if (!this.keyInHand) this.events.sound('keys');
+        this.keyInHand = true;
+        const lift = THREE.MathUtils.smoothstep(elapsed, grasp, grasp + .21);
+        this.art.holdKey(this.player.keyHandPosition(this.keyHand), lift);
+      }
+      if (elapsed <= duration + .38) return;
+      if (!gate || !this.walkToMarker({ x: gate.x, z: gate.z + 1.07 }, .34)) { this.finishPickup(true); return; }
+      pickup.phase = 'gate';
+      this.events.actionStatus('Walking to the door…');
+      return;
     }
-    if (elapsed > duration + .38) this.finishPickup(true);
+    if (!gate) { this.finishPickup(true); return; }
+    if (pickup.phase === 'gate') {
+      const reach = { x: gate.x, z: gate.z + 1.07 };
+      if (distance(player.position, reach) > .40 && this.route.length) return;
+      this.stopWalking();
+      player.rotation.y = Math.atan2(gate.x + .48 - player.position.x, gate.z - player.position.z);
+      this.player.animate('interact', true);
+      pickup.phase = 'unlock';
+      pickup.started = this.time;
+      this.events.actionStatus('Unlocking the door…');
+      return;
+    }
+    if (pickup.phase === 'unlock') {
+      const contact = THREE.MathUtils.smoothstep(elapsed, .10, .34) * (1 - THREE.MathUtils.smoothstep(elapsed, .36, .62));
+      this.keyHand.x = THREE.MathUtils.lerp(this.keyHand.x, gate.x + .57, contact);
+      this.keyHand.y = THREE.MathUtils.lerp(this.keyHand.y, 1.08, contact);
+      this.keyHand.z = THREE.MathUtils.lerp(this.keyHand.z, gate.z + .36, contact);
+      this.art.holdKey(this.keyHand, 1);
+      if (elapsed > .35 && !pickup.latchHeard) { this.events.sound('door'); pickup.latchHeard = true; }
+      this.art.openCellGate(THREE.MathUtils.smoothstep(elapsed, .36, 1));
+      if (elapsed < 1.10) return;
+      if (!this.walkToMarker({ x: gate.x, z: gate.z - .35 }, .32)) { this.finishPickup(true); return; }
+      pickup.phase = 'leave';
+      this.events.actionStatus('Leaving the cell…');
+      return;
+    }
+    if (player.position.z < gate.z - .10 || !this.route.length) this.finishPickup(true);
   }
 
   duelAction(action: DuelAction): void {
@@ -434,18 +471,22 @@ export class World {
     if (!this.level) return false;
     const x = position.x;
     const z = position.z;
-    if (canOccupy(this.level, { x: position.x + dx, z: position.z })) position.x += dx;
-    if (canOccupy(this.level, { x: position.x, z: position.z + dz })) position.z += dz;
+    const next = { x: position.x + dx, z: position.z };
+    if (canOccupy(this.level, next) && !this.art?.blocksCellGate(next)) position.x += dx;
+    next.x = position.x;
+    next.z += dz;
+    if (canOccupy(this.level, next) && !this.art?.blocksCellGate(next)) position.z += dz;
     return Math.abs(position.x - x) + Math.abs(position.z - z) > .001;
   }
 
   private followCamera(fraction: number): void {
     if (!this.level) return;
     const p = this.player.object.position;
-    const close = this.pickup?.started !== undefined || this.keyInHand;
+    const close = this.pickup?.phase === 'take' || this.pickup?.phase === 'unlock';
     this.closeup = THREE.MathUtils.lerp(this.closeup, close && !this.reduced.matches ? 1 : 0, fraction);
     const targetHeight = this.camera.aspect > 1.7 ? .72 : .95;
-    this.nextTarget.set(p.x * .62 + this.level.focus.x * .27, targetHeight, p.z * .62 + this.level.focus.z * .27);
+    const focus = this.pickup?.phase === 'unlock' ? this.art?.cellExit ?? this.level.focus : this.level.focus;
+    this.nextTarget.set(p.x * .62 + focus.x * .27, targetHeight, p.z * .62 + focus.z * .27);
     this.target.lerp(this.nextTarget, fraction);
     const scale = 1 + Math.max(0, 1 - this.camera.aspect) * .68;
     this.camera.position.copy(this.target).addScaledVector(cameraOffset, scale);
@@ -477,12 +518,13 @@ export class World {
       }
       return;
     }
-    if (this.time < this.wakingUntil || this.pickup?.started !== undefined) return;
+    if (this.time < this.wakingUntil || this.pickup?.phase === 'take' || this.pickup?.phase === 'unlock') return;
     const x = Number(this.keys.has('KeyD') || this.keys.has('ArrowRight')) - Number(this.keys.has('KeyA') || this.keys.has('ArrowLeft'));
     const z = Number(this.keys.has('KeyS') || this.keys.has('ArrowDown')) - Number(this.keys.has('KeyW') || this.keys.has('ArrowUp'));
     const player = this.player.object;
     const direction = new THREE.Vector2();
     let throttle = 1;
+    let remaining = Infinity;
     if (x || z) direction.addScaledVector(right, x).addScaledVector(down, z);
     else if (this.touch.lengthSq() > 0) {
       direction.addScaledVector(right, this.touch.x).addScaledVector(down, this.touch.y);
@@ -492,12 +534,15 @@ export class World {
       if (this.approach && distance(player.position, this.approach.point) <= this.approach.range - .15) this.stopWalking();
       else if (distance(player.position, this.route[0]) < .18) this.route.shift();
       const point = this.route[0];
-      if (point) direction.set(point.x - player.position.x, point.z - player.position.z);
+      if (point) {
+        direction.set(point.x - player.position.x, point.z - player.position.z);
+        remaining = direction.length();
+      }
     }
     if (!direction.lengthSq()) { this.player.animate('idle'); return; }
     direction.normalize();
     const sprint = this.keys.has('ShiftLeft') || this.keys.has('ShiftRight');
-    const speed = (sprint ? 5.5 : 3.4) * delta * throttle;
+    const speed = Math.min((sprint ? 5.5 : 3.4) * delta * throttle, remaining);
     const moved = this.move(player.position, direction.x * speed, direction.y * speed);
     player.rotation.y = Math.atan2(direction.x, direction.y);
     if (!moved) {
@@ -535,7 +580,8 @@ export class World {
   }
 
   private frame = (stamp: number): void => {
-    const delta = this.lastStamp ? Math.min(.05, (stamp - this.lastStamp) / 1000) : 0;
+    const stepLimit = this.pickup ? .15 : .05;
+    const delta = this.lastStamp ? Math.min(stepLimit, (stamp - this.lastStamp) / 1000) : 0;
     this.lastStamp = stamp;
     if (!this.level || !this.art || !this.shown || this.paused || document.hidden) return;
     this.time += delta;

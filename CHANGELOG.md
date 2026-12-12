@@ -6,6 +6,7 @@
   expandable story text.
 - Animated waking in the cell and walking to pick up the keyring. Added fades
   between scenes.
+- Animated unlocking the cell gate and walking through it with the key in hand.
 - Added deeper mountain scenery, layered skies and a wider outdoor camera.
 - Added clickable world markers and removed overlapping equipment from
   character models.

@@ -23,7 +23,7 @@ and their in-game uses are in `src/animation-names.ts`. The player also retains
 
 | Location | Pieces and dressing |
 | --- | --- |
-| Cell block, forked corridors and dead end | KayKit walls, grate, arch, tile, bed, chest, barrels, torches and keyring, with original tally marks and journal |
+| Cell block, forked corridors and dead end | KayKit walls, grate, arch, tile, bed, chest, barrels, torches and keyring, with an original swinging cell gate, tally marks and journal |
 | Library and school | KayKit shelves, tables, columns, torches and stone kit, with original bookcases, books and a wheeled lever |
 | Training yard, temple trail and temple | KayKit arches and storage props, original trees, temple entrance and stone inlay, and siege crossbow |
 | Castle, arena, tower, banquet hall and enemy castle | KayKit columns, banners, arches, torches and tables, with an original arena ring, stands and tower canopy |
