@@ -10,6 +10,8 @@ script into a playable game.
 | --- | --- |
 | `notes/original-notes.md` | The 31 handwritten pages, transcribed, cleaned up, and formatted in page order. |
 | `notes/completed-story.md` | The full script with every gap filled and the unwritten branches (Scenes 44 to 48) written, in his voice. Decisions are listed at the top. |
+| `docs/` | Game design, free-asset catalog, tech stack and build plan for turning the story into a three.js game. Start with `docs/DESIGN.md`. |
+| `CLAUDE.md` | Brief for the agent that builds the game. |
 | `notes/raw/` | The raw transcription, one file per page (`01.txt` to `31.txt`), unedited. |
 
 ## Story structure

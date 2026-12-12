@@ -1,0 +1,27 @@
+# Agent brief
+
+Abdullaah's turn-based choose-your-path story is being turned into a 3D low-poly,
+locked-angle action-adventure in three.js. Read in this order:
+
+1. `docs/DESIGN.md`: what to build and why
+2. `docs/ASSETS.md`: what free assets to use
+3. `docs/TECH.md`: stack and architecture
+4. `docs/PLAN.md`: phases and done criteria
+5. `notes/completed-story.md`: the script (source of truth)
+
+Rules:
+
+- **Everything must be free.** No paid assets, tiers, tools or hosting. If a task
+  seems to need money, stop and tell the user.
+- The story markdown is canonical. Generate game data from it. Never hand-edit
+  `story.json`.
+- The story belongs to Abdullaah. Do not rewrite scenes, branches or endings.
+- Only use CC0, CC BY or OFL assets. Record every asset in `CREDITS.md` and
+  `assets/LICENSES.json`. Do not commit raw downloaded packs.
+- Game rules stay pure TypeScript with no three.js import, so they run in Vitest.
+- Verify visual work by taking Playwright screenshots and looking at them. Do not
+  report a visual feature done from a passing build.
+- Run the tests before reporting completion. Commit at the end of each phase and
+  push immediately.
+- Keep docs describing the current state. History goes in `CHANGELOG.md`.
+- Use `python3` for scripts. No emojis, no filler in commit messages or docs.
