@@ -162,6 +162,23 @@ test('takes the map from the corpse room with the interact key', async ({ page }
   await expect(page.getByRole('heading', { name: 'Taking the map' })).toBeVisible();
 });
 
+test('reads the map and follows either trail beyond the castle', async ({ page }) => {
+  const actions = page.locator('#actions');
+  await open(page, '?scene=35');
+  await actions.getByRole('button', { name: 'Walk to the map', exact: true }).click();
+  await expect(actions.getByRole('button', { name: 'Check the map', exact: true })).toBeVisible();
+  await page.keyboard.press('KeyE');
+  await expect(page.locator('#objective')).toContainText('The map bears the name');
+  await actions.getByRole('button', { name: 'Walk to traveler’s trail', exact: true }).click();
+  await actions.getByRole('button', { name: 'Take traveler’s trail', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'The traveler', exact: true })).toBeVisible();
+
+  await open(page, '?scene=35');
+  await actions.getByRole('button', { name: 'Walk to village road', exact: true }).click();
+  await actions.getByRole('button', { name: 'Take village road', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'The village', exact: true })).toBeVisible();
+});
+
 test('clicks to walk and plays footsteps with sound effects enabled', async ({ page }) => {
   await page.addInitScript(() => {
     const createOscillator = AudioContext.prototype.createOscillator;

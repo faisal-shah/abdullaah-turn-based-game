@@ -55,7 +55,6 @@ export const adventureChoices: Readonly<Partial<Record<number, readonly string[]
   12: ['Read the book', 'Follow Imral'],
   21: ['Pocket the map', 'Leave the map behind'],
   25: ['Head for the village', 'Steal a guard’s uniform'],
-  35: ['Head for the village', 'Find the traveler'],
   48: ['Head for the Black Keep'],
 };
 
@@ -103,7 +102,14 @@ export const stages: Record<number, SceneStage> = {
   32: { level: 'castle', character: 'guard', fatal: true },
   33: { level: 'school', character: 'mage' },
   34: { level: 'school', fatal: true },
-  35: { level: 'wilds', encounter: mage('Check the map', 'The map bears the name “No-name.”') },
+  35: {
+    level: 'wilds',
+    encounter: mage('Check the map', 'The map bears the name “No-name.”'),
+    exits: [
+      { label: 'Village road', point: { x: -2, z: -4.1 }, threshold: { x: -2, z: -6.4 }, choice: 0 },
+      { label: 'Traveler’s trail', point: { x: 6.15, z: 4 }, threshold: { x: 8.4, z: 4 }, choice: 1 },
+    ],
+  },
   36: { level: 'wilds', character: 'skeleton', fatal: true },
   37: { level: 'village', character: 'hooded' },
   38: { level: 'castle', character: 'mage', effect: 'loop' },

@@ -27,6 +27,8 @@
   crate, with separate casting and impact sounds.
 - Gave No-name a rust-colored cloak and staged the school alarm so a guard
   walks into the room while the instructor stays by the scorched crate.
+- Made the outskirts a walkable fork with a lantern-lit village road,
+  a path to the traveler, and the map available to inspect at either route.
 - Added deeper mountain scenery, layered skies and a wider outdoor camera.
 - Added clickable world markers and removed overlapping equipment from
   character models.

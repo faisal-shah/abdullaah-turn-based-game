@@ -21,7 +21,7 @@ function noise(x: number, z: number): number {
   return value - Math.floor(value);
 }
 
-function terrain(level: Level, palette: Palette): THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial> {
+function terrain(level: Level, palette: Palette, fork: boolean): THREE.Mesh<THREE.BufferGeometry, THREE.MeshLambertMaterial> {
   const positions: number[] = [];
   const colors: number[] = [];
   const step = .96;
@@ -46,7 +46,10 @@ function terrain(level: Level, palette: Palette): THREE.Mesh<THREE.BufferGeometr
     const z = (a.z + b.z + c.z) / 3;
     const corridor = Math.abs(x - Math.sin(z * .32) * 1.55);
     const roadMix = 1 - THREE.MathUtils.smoothstep(corridor + noise(x, z) * .64, .65, 2.1);
-    color.copy(ground).lerp(road, roadMix * .88).multiplyScalar(.86 + noise(x * .4, z * .4) * .23);
+    const sideTrack = fork
+      ? (1 - THREE.MathUtils.smoothstep(Math.abs(z - 3.85) + noise(z, x) * .35, .45, 1.42)) * THREE.MathUtils.smoothstep(x, .1, 2.1)
+      : 0;
+    color.copy(ground).lerp(road, Math.max(roadMix, sideTrack) * .88).multiplyScalar(.86 + noise(x * .4, z * .4) * .23);
     for (const vertex of [a, b, c]) {
       positions.push(vertex.x, vertex.y, vertex.z);
       colors.push(color.r, color.g, color.b);
@@ -195,7 +198,7 @@ export function landscape(level: Level, sceneId: number) {
   const palette = roadToKeep ? keepRoad : palettes[level.theme];
   if (!palette) return [];
   const horizons = [backdrop(palette), ridge(palette, 2), ridge(palette, 1), ridge(palette, 0)];
-  const ground = terrain(level, palette);
+  const ground = terrain(level, palette, sceneId === 35);
   if (level.theme === 'tower') ground.position.y = -9;
   if (roadToKeep) return [...horizons, ground, keepSilhouette()];
   return level.theme === 'yard' || level.theme === 'village' ? [...horizons, ground, treeLine(level, palette)] : [...horizons, ground];

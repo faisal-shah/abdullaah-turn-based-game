@@ -9,7 +9,7 @@ import type { Sound } from './audio';
 
 export type WorldStatus =
   | { mode: 'quiet' | 'away' | 'near' | 'interacted'; label: string }
-  | { mode: 'exits'; label: string; exits: readonly WorldExit[]; nearest?: WorldExit; lockedChoice?: number; mechanism?: string; busy: boolean }
+  | { mode: 'exits'; label: string; exits: readonly WorldExit[]; nearest?: WorldExit; lockedChoice?: number; mechanism?: string; inspection?: string; busy: boolean }
   | { mode: 'duel' | 'won' | 'lost'; label: string; duel: Duel; danger: boolean; parryCue: boolean; cleaveCue: boolean };
 
 interface WorldEvents {
@@ -355,7 +355,7 @@ export class World {
     const marker = this.encounterPoint();
     if (marker && this.stage?.encounter && this.stage.encounter.kind !== 'spell' && !this.duel
       && (!this.interacted || this.hasCellKey) && distance(marker, destination) < .8) {
-      this.interact();
+      this.interact('encounter');
       return;
     }
     const route = pathTo(this.level, this.player.object.position, destination);
@@ -370,7 +370,7 @@ export class World {
     if (mechanism) return mechanism;
     const gate = this.cellGateTarget();
     if (gate) return gate;
-    if (this.stageId === 21) return this.art?.mapPosition;
+    if (this.stageId === 21 || this.stageId === 35) return this.art?.mapPosition;
     const encounter = this.stage?.encounter;
     if (encounter && 'point' in encounter && encounter.point) return encounter.point;
     return this.opponent?.object.position ?? this.level?.focus;
@@ -407,7 +407,7 @@ export class World {
     return true;
   }
 
-  interact(selectedExit?: WorldExit): void {
+  interact(target?: WorldExit | 'encounter'): void {
     if (this.paused || !this.shown || this.performing || this.leftCell || this.passedThroughExit) return;
     const gate = this.art?.cellExit;
     const gateTarget = this.cellGateTarget();
@@ -417,18 +417,19 @@ export class World {
       else this.events.choice(0);
       return;
     }
-    if (this.interacted) return;
-    const exit = selectedExit ?? this.closestExit();
-    if (!selectedExit && this.counterweightTarget() && (!exit || distance(this.player.object.position, exit.point) > exitRange)) {
+    const exit = target === 'encounter' ? undefined : target ?? this.closestExit();
+    const nearExit = exit !== undefined && distance(this.player.object.position, exit.point) <= exitRange;
+    if (!target && this.counterweightTarget() && !nearExit) {
       this.useCounterweight();
       return;
     }
-    if (exit && this.stage?.exits?.includes(exit)) {
+    const visitEncounter = !this.interacted && this.stage?.encounter?.kind === 'interact';
+    if (exit && (target || nearExit || !visitEncounter) && this.stage?.exits?.includes(exit)) {
       if (this.isLockedChoice(this.stageId, exit.choice)) return;
-      if (distance(this.player.object.position, exit.point) > exitRange) this.walkToMarker(exit.point, exitRange);
-      else this.walkToMarker(exit.threshold, thresholdRange + .12);
+      this.walkToMarker(nearExit ? exit.threshold : exit.point, nearExit ? thresholdRange + .12 : exitRange);
       return;
     }
+    if (this.interacted) return;
     const encounter = this.stage?.encounter;
     const point = this.encounterPoint();
     if (!encounter || encounter.kind === 'spell' || !point) return;
@@ -879,15 +880,19 @@ export class World {
         ? mechanismNear ? 'Cast Ripples' : 'Walk to the runestone'
         : mechanismNear ? 'Set the weight down' : 'Walk to the plate'
         : undefined;
+      const inspection = !this.interacted && encounter?.kind === 'interact'
+        ? this.encounterDistance() <= encounterRange ? encounter.label : 'Walk to the map'
+        : undefined;
+      const result = this.interacted && encounter?.kind === 'interact' ? encounter.result : undefined;
       const label = this.counterweightMoving ? (this.counterweightPhase === 'lifting' ? 'Lifting the runestone…' : 'Opening the left gate…')
         : this.counterweightPhase === 'carried' ? 'Carry the runestone to the plate'
-        : locked !== undefined ? 'The left gate is locked' : nearest?.label ?? 'Choose a passage';
-      status = { mode: 'exits', label, exits: this.stage.exits, nearest, lockedChoice: locked, mechanism, busy: this.counterweightMoving };
+        : locked !== undefined ? 'The left gate is locked' : nearest?.label ?? result ?? 'Choose a passage';
+      status = { mode: 'exits', label, exits: this.stage.exits, nearest, lockedChoice: locked, mechanism, inspection, busy: this.counterweightMoving };
     } else if (encounter && encounter.kind !== 'spell') {
       status = this.interacted ? { mode: 'interacted', label: encounter.kind === 'interact' ? encounter.result : '' }
         : { mode: this.encounterDistance() <= encounterRange && (encounter.kind !== 'duel' || this.opponent) ? 'near' : 'away', label: encounter.label };
     }
-    const detail = status.mode === 'exits' ? `${status.nearest?.choice}:${status.lockedChoice}:${status.mechanism}`
+    const detail = status.mode === 'exits' ? `${status.nearest?.choice}:${status.lockedChoice}:${status.mechanism}:${status.inspection}`
       : 'duel' in status ? `${status.duel.health}:${status.duel.enemyHealth}` : '';
     const key = `${status.mode}:${status.label}:${detail}`;
     if (key === this.lastStatus) return;

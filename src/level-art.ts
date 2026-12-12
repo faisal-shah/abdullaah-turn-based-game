@@ -113,7 +113,9 @@ export class LevelArt {
       const divider = stage.level === 'corridors' && tile.x === 0 && (tile.row === 1 || tile.row === 2);
       const cellGate = stage.level === 'cell' && tile.piece === 'a' && tile.row === 0;
       const forkArch = stage.counterweight && tile.piece === 'a' && tile.row === 0;
-      if (sceneId === 48 && tile.piece === 'a') {
+      if (sceneId === 35 && tile.piece === 'a') {
+        this.buildGateFrame(tile);
+      } else if (sceneId === 48 && tile.piece === 'a') {
         this.waystone(tile.x - 1.02, tile.z + .33);
       } else if (cellGate || forkArch) {
         this.tile({ ...tile, piece: '.' }, level, style, false);
@@ -142,6 +144,12 @@ export class LevelArt {
     if (stage.level === 'dead-end') this.tallyMarks(-2, -5.44);
     if (sceneId === 44) this.openBook(level.focus.x, .088, level.focus.z + .72);
     if ([21, 35].includes(sceneId)) this.map = this.parchment(level.focus.x, .075, level.focus.z + .58);
+    if (sceneId === 35) {
+      this.torch(-2.85, .85, -5.44, false);
+      this.torch(-1.16, .85, -5.44, false);
+      this.waystone(7.22, 3.06);
+      this.shape(box, 7.16, .82, 3.25, .35, .08, .16, 0x8c4138, .24);
+    }
     if (sceneId === 48) this.campfire(level.focus.x - 1.04, level.focus.z + .48);
     if (sceneId === 2) {
       this.key = propModel('key').clone();

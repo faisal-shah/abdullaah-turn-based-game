@@ -270,8 +270,9 @@ function renderInteraction(): void {
   if (status.mode === 'away' || status.mode === 'near') {
     const prefix = status.mode === 'away' ? 'Approach the marker to' : 'Use the marker to';
     worldMarker.setAttribute('aria-label', `${prefix} ${status.label.toLowerCase()}`);
-  } else if (status.mode === 'exits' && status.mechanism) {
-    worldMarker.setAttribute('aria-label', status.mechanism);
+  } else if (status.mode === 'exits') {
+    const markerLabel = status.mechanism ?? status.inspection;
+    if (markerLabel) worldMarker.setAttribute('aria-label', markerLabel);
   }
   interaction.hidden = status.mode === 'quiet' && !stagedChoice && Boolean(world);
   objective.textContent = stagedChoice ? stagedChoice
@@ -297,7 +298,7 @@ function renderInteraction(): void {
   }
   if (stage.fatal) stageState.textContent = '';
   const mode = stagedChoice ? 'staged' : status.mode === 'exits'
-    ? `exits:${status.nearest?.choice}:${status.lockedChoice}:${status.mechanism}:${status.busy}`
+    ? `exits:${status.nearest?.choice}:${status.lockedChoice}:${status.mechanism}:${status.inspection}:${status.busy}`
     : `${status.mode}:${status.mode === 'near' ? status.label : ''}`;
   if (mode === actionMode) return;
   actionMode = mode;
@@ -311,6 +312,7 @@ function renderInteraction(): void {
   } else if (status.mode === 'exits') {
     if (status.busy) return;
     if (status.mechanism) actions.append(actionButton(status.mechanism, status.nearest ? null : 'E', () => world?.useCounterweight()));
+    if (status.inspection) actions.append(actionButton(status.inspection, status.nearest ? null : 'E', () => world?.interact('encounter')));
     for (const exit of status.exits) {
       if (exit.choice === status.lockedChoice) continue;
       const nearby = status.nearest === exit;
