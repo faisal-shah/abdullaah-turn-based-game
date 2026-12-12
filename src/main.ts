@@ -5,7 +5,7 @@ import { loadLevel } from './levels';
 import { GameAudio } from './audio';
 import { choiceButton, element, renderBlock } from './ui';
 import { bindWorldPointer } from './touch';
-import type { World, WorldStatus } from './world';
+import type { MarkerPosition, World, WorldStatus } from './world';
 import type { DuelAction } from './combat';
 
 declare global { interface Window { __ready: boolean } }
@@ -362,11 +362,13 @@ function worldFailed(): void {
   save.textContent = 'Story mode · 3D unavailable on this device';
 }
 
-function showWorldMarker(position?: { x: number; y: number }): void {
+function showWorldMarker(position?: MarkerPosition): void {
   worldMarker.hidden = !position;
+  worldMarker.classList.toggle('edge-marker', position?.heading !== undefined);
   if (position) {
     worldMarker.style.left = `${position.x}%`;
     worldMarker.style.top = `${position.y}%`;
+    if (position.heading !== undefined) worldMarker.style.setProperty('--marker-heading', `${position.heading}rad`);
   }
 }
 
@@ -518,8 +520,8 @@ readScene.addEventListener('click', () => {
 });
 choiceToggle.addEventListener('click', () => showChoiceMenu(!chapter.classList.contains('choices-open')));
 worldMarker.addEventListener('click', () => {
-  const bounds = worldMarker.getBoundingClientRect();
-  world?.walkAt(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+  if (worldStatus.mode === 'exits' && worldStatus.mechanism) world?.useCounterweight();
+  else world?.interact('encounter');
 });
 view.addEventListener('click', toggleView);
 settingsView.addEventListener('click', toggleView);

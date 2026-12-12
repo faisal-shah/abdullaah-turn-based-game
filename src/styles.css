@@ -100,6 +100,15 @@ button:disabled { cursor: default; opacity: .55; }
 .world-marker { position: absolute; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 50%; transform: translate(-50%, -50%); background: transparent; }
 .world-marker span { display: block; width: 10px; height: 10px; margin: auto; transform: rotate(45deg); border: 1px solid #fce6b2; background: #ab784d; box-shadow: 0 1px 9px #6b4119, 0 0 14px #f8b35b7a; }
 .world-marker:hover span, .world-marker:focus-visible span { background: #f2c987; }
+.world-marker.edge-marker { background: #211d16e0; border: 1px solid #af8c5c; box-shadow: 0 2px 12px #090a07b0; }
+.world-marker.edge-marker span {
+  width: 17px;
+  height: 16px;
+  border: 0;
+  background: #ebc27d;
+  clip-path: polygon(50% 0, 100% 100%, 50% 72%, 0 100%);
+  transform: rotate(var(--marker-heading));
+}
 .performing .world-marker { display: none; }
 .stage-state { position: absolute; top: calc(var(--top) + 49px); right: var(--right); text-align: right; text-shadow: 0 1px 4px #000; color: #f7b49b; letter-spacing: .18em; pointer-events: none; }
 .stage-foot { position: absolute; bottom: var(--bottom); left: var(--left); right: var(--right); display: flex; align-items: end; justify-content: space-between; gap: 12px; pointer-events: none; }

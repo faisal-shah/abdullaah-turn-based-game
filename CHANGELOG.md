@@ -33,6 +33,8 @@
   that plays before the homecoming ending.
 - Made the Guild's tower ending playable, with an emerald envoy who dissolves
   into the wind after you hear the Guild's verdict.
+- Added a clickable direction arrow for active world targets outside the
+  camera, especially on narrow screens.
 - Added deeper mountain scenery, layered skies and a wider outdoor camera.
 - Added clickable world markers and removed overlapping equipment from
   character models.

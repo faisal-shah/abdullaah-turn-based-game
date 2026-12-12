@@ -179,6 +179,19 @@ test('reads the map and follows either trail beyond the castle', async ({ page }
   await expect(page.getByRole('heading', { name: 'The village', exact: true })).toBeVisible();
 });
 
+test('follows the direction arrow to an off-screen map on a narrow screen', async ({ page }) => {
+  await page.setViewportSize({ width: 304, height: 700 });
+  await open(page, '?scene=35');
+  const arrow = page.locator('#world-marker.edge-marker');
+  if (!await arrow.isVisible()) {
+    await page.keyboard.down('KeyA');
+    try { await expect(arrow).toBeVisible(); }
+    finally { await page.keyboard.up('KeyA'); }
+  }
+  await arrow.click();
+  await expect(page.locator('#actions').getByRole('button', { name: 'Check the map', exact: true })).toBeVisible();
+});
+
 test('greets the villager to finish the homecoming', async ({ page }) => {
   await open(page, '?scene=37');
   await expect(page.locator('#scene-index')).toHaveText('Scene 37');

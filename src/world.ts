@@ -12,13 +12,19 @@ export type WorldStatus =
   | { mode: 'exits'; label: string; exits: readonly WorldExit[]; nearest?: WorldExit; lockedChoice?: number; mechanism?: string; inspection?: string; busy: boolean }
   | { mode: 'duel' | 'won' | 'lost'; label: string; duel: Duel; danger: boolean; parryCue: boolean; cleaveCue: boolean };
 
+export interface MarkerPosition {
+  x: number;
+  y: number;
+  heading?: number;
+}
+
 interface WorldEvents {
   status: (status: WorldStatus) => void;
   choice: (index: number) => void;
   leaveCell: () => void;
   sound: (event: Sound) => void;
   ambient: (outdoors: boolean, fire: number) => void;
-  marker: (point?: { x: number; y: number }) => void;
+  marker: (point?: MarkerPosition) => void;
   unavailable: () => void;
 }
 
@@ -962,8 +968,14 @@ export class World {
     if (point) {
       this.camera.updateMatrixWorld();
       const screen = this.screenPoint.set(point.x, .06, point.z).project(this.camera);
-      if (Math.abs(screen.x) < .97 && Math.abs(screen.y) < .97 && Math.abs(screen.z) < 1) {
-        this.events.marker({ x: (screen.x + 1) * 50, y: (1 - screen.y) * 50 });
+      if (Math.abs(screen.z) < 1) {
+        if (Math.abs(screen.x) < .97 && Math.abs(screen.y) < .97) {
+          this.events.marker({ x: (screen.x + 1) * 50, y: (1 - screen.y) * 50 });
+        } else {
+          const inset = Math.min(.84 / Math.abs(screen.x), .66 / Math.abs(screen.y));
+          const heading = Math.atan2(screen.x * this.camera.aspect, screen.y);
+          this.events.marker({ x: (screen.x * inset + 1) * 50, y: (1 - screen.y * inset) * 50, heading });
+        }
         return;
       }
     }
