@@ -27,7 +27,7 @@ Goal: know what we really have before designing around it.
 - Check the **[?]** items in `ASSETS.md` and update the file.
 - Write `assets/LICENSES.json` and `CREDITS.md` with a row per pack. Copy each
   license page text to `licenses/`.
-- - Prototype one in-house prop (suggest the cauldron or siege crossbow) next to a
+- Prototype one in-house prop (suggest the cauldron or siege crossbow) next to a
   KayKit dungeon piece, screenshot both, and confirm the styles match.
 - **Done when:** `docs/ASSET-AUDIT.md` lists, per story character and location, the
   exact mesh or kit piece to use, and every gap has a free workaround.
