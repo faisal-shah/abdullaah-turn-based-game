@@ -28,6 +28,7 @@ export interface SceneStage {
   character?: Character;
   encounter?: Encounter;
   exits?: readonly WorldExit[];
+  endingAfterInteraction?: boolean;
   counterweight?: CounterweightPuzzle;
   effect?: 'fire' | 'ripples' | 'summon' | 'souls' | 'loop';
   fatal?: boolean;
@@ -111,7 +112,11 @@ export const stages: Record<number, SceneStage> = {
     ],
   },
   36: { level: 'wilds', character: 'skeleton', fatal: true },
-  37: { level: 'village', character: 'hooded' },
+  37: {
+    level: 'village', character: 'hooded',
+    encounter: mage('Greet the villager', 'Bulla! You’re home.'),
+    endingAfterInteraction: true,
+  },
   38: { level: 'castle', character: 'mage', effect: 'loop' },
   39: { level: 'banquet', character: 'guard', fatal: true },
   40: { level: 'battlefield', location: 'The tombs of Alden', character: 'skeleton', effect: 'souls', fatal: true },

@@ -29,6 +29,8 @@
   walks into the room while the instructor stays by the scorched crate.
 - Made the outskirts a walkable fork with a lantern-lit village road,
   a path to the traveler, and the map available to inspect at either route.
+- Added a decorated village arch, drifting chimney smoke, and a greeting
+  that plays before the homecoming ending.
 - Added deeper mountain scenery, layered skies and a wider outdoor camera.
 - Added clickable world markers and removed overlapping equipment from
   character models.

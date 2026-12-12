@@ -73,6 +73,8 @@ export class LevelArt {
   private windowDust?: THREE.Points<THREE.BufferGeometry, THREE.PointsMaterial>;
   private readonly spells: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>[] = [];
   private readonly exits: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>[] = [];
+  private readonly pennants: THREE.Mesh[] = [];
+  private readonly chimneyPuffs: { mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; x: number; z: number; phase: number }[] = [];
   private readonly key?: THREE.Group;
   private readonly keyStart?: THREE.Vector3;
   private readonly map?: { sheet: THREE.Group; floor: THREE.Vector3 };
@@ -137,6 +139,7 @@ export class LevelArt {
     if (stage.level === 'temple') this.templeInlay(level.focus);
     if (stage.level === 'guild-tower') this.canopy(0, -4.8);
     if (stage.level === 'arena') this.arena(level.focus);
+    if (stage.level === 'village') this.villageEntrance(0, 2.45);
     if (level.theme === 'library') {
       this.trolley(-2.45, .78);
       if (sceneId === 23) this.animateTrolley(1, 1);
@@ -415,6 +418,17 @@ export class LevelArt {
     this.shape(box, x + .46, 1.25, z + .973, .32, .043, .04, wood);
     this.shape(box, x - .53, 2.43, z - .41, .28, .68, .30, stone);
     this.shape(box, x - .53, 2.77, z - .41, .37, .11, .38, 0x747366);
+    if (z <= -5) this.chimneySmoke(x - .53, z - .41);
+  }
+
+  private chimneySmoke(x: number, z: number): void {
+    for (let i = 0; i < 4; i++) {
+      const material = new THREE.MeshBasicMaterial({ color: 0xc2b3a4, transparent: true, depthWrite: false });
+      const mesh = new THREE.Mesh(rock, material);
+      this.resources.push(material);
+      this.object.add(mesh);
+      this.chimneyPuffs.push({ mesh, x, z, phase: i / 4 + x * .019 });
+    }
   }
 
   private shapeRoof(x: number, y: number, z: number, angle: number): THREE.Matrix4 {
@@ -427,13 +441,37 @@ export class LevelArt {
       this.shape(box, x + side * .76, .97, z - .34, .09, 1.94, .13, wood);
       this.shape(box, x + side * .76, .75, z + .33, .09, 1.5, .13, wood);
     }
-    const cloth = [0x8e704f, 0xc4aa79, 0x8e704f, 0xc4aa79, 0x8e704f];
+    const cloth = [0x9c523c, 0xd3ad68, 0x9c523c, 0xd3ad68, 0x9c523c];
     for (let i = 0; i < cloth.length; i++) {
       this.shape(box, x + (i - 2) * .35, 1.72, z, .35, .09, .97, cloth[i]);
       this.shape(box, x + (i - 2) * .35, 1.65, z + .47, .35, .13, .07, cloth[i]);
     }
     for (let i = 0; i < 6; i++) {
       this.shape(rock, x + (i % 3 - 1) * .29, .91, z + (i < 3 ? .12 : -.12), .12, .077, .125, i % 2 ? 0xd4a062 : 0xbf8050);
+    }
+  }
+
+  private villageEntrance(x: number, z: number): void {
+    for (const side of [-1, 1]) {
+      const post = x + side * 1.38;
+      this.shape(box, post, 1.25, z, .20, 2.5, .22, wood);
+      this.shape(box, post, .12, z, .32, .24, .34, 0x717267);
+      this.shape(box, post, 2.1, z, .25, .13, .28, 0x917954);
+      this.shape(box, post, 2.48, z, .33, .15, .36, 0x895737);
+    }
+    this.shape(box, x, 2.32, z, 3.02, .24, .26, wood);
+    this.shape(box, x, 2.46, z, 3.22, .085, .33, 0xa16b44);
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.Float32BufferAttribute([-.105, 0, 0, .105, 0, 0, 0, -.32, 0], 3));
+    geometry.computeVertexNormals();
+    this.resources.push(geometry);
+    const fabrics = [0x943f34, 0xc79646, 0x5e8060].map((color) => new THREE.MeshLambertMaterial({ color, side: THREE.DoubleSide }));
+    this.resources.push(...fabrics);
+    for (let i = 0; i < 9; i++) {
+      const flag = new THREE.Mesh(geometry, fabrics[i % fabrics.length]);
+      flag.position.set(x + (i - 4) * .272, 2.25, z + .15);
+      this.object.add(flag);
+      this.pennants.push(flag);
     }
   }
 
@@ -857,6 +895,16 @@ export class LevelArt {
   }
 
   update(time: number, reducedMotion: boolean, marker: boolean, near: boolean, danger?: EnemyAttack): void {
+    this.pennants.forEach((flag, index) => {
+      flag.rotation.x = reducedMotion ? 0 : .20 + Math.sin(time * 2.5 + index * .64) * .31;
+      flag.rotation.z = reducedMotion ? 0 : Math.sin(time * 2.5 + index * .64 + .8) * .13;
+    });
+    for (const { mesh, x, z, phase } of this.chimneyPuffs) {
+      const drift = ((reducedMotion ? .5 : time * .22) + phase + 1) % 1;
+      mesh.position.set(x + drift * .76, 2.86 + drift * 1.76, z - drift * .16);
+      mesh.scale.setScalar(.09 + drift * .44);
+      mesh.material.opacity = Math.sin(drift * Math.PI) * .29;
+    }
     this.updateWindowDust(reducedMotion ? 0 : time);
     this.marker.visible = marker;
     this.marker.material.color.setHex(danger === 'cleave' ? 0xf05957 : danger ? 0xea8159 : near ? 0xf6d58a : 0xc3a16b);

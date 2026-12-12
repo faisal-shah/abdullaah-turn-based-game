@@ -127,7 +127,10 @@ function blocked(): boolean {
 
 function endingVisible(): boolean {
   const scene = sceneOf(progress);
-  return scene.ending && (reading() || stages[scene.id].encounter?.kind !== 'duel' || duelWon);
+  if (!scene.ending || reading()) return scene.ending;
+  const stage = stages[scene.id];
+  if (stage.endingAfterInteraction) return worldStatus.mode === 'interacted';
+  return stage.encounter?.kind !== 'duel' || duelWon;
 }
 
 function updateSceneIndex(): void {
@@ -338,9 +341,11 @@ function renderInteraction(): void {
 }
 
 function acceptWorldStatus(status: WorldStatus): void {
+  const wasEnding = endingVisible();
+  const newVictory = status.mode === 'won' && !duelWon;
   worldStatus = status;
-  if (status.mode === 'won' && !duelWon) {
-    duelWon = true;
+  if (newVictory) duelWon = true;
+  if (newVictory || wasEnding !== endingVisible()) {
     updateSceneIndex();
     renderChoices();
   }

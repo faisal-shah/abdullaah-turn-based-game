@@ -179,6 +179,17 @@ test('reads the map and follows either trail beyond the castle', async ({ page }
   await expect(page.getByRole('heading', { name: 'The village', exact: true })).toBeVisible();
 });
 
+test('greets the villager to finish the homecoming', async ({ page }) => {
+  await open(page, '?scene=37');
+  await expect(page.locator('#scene-index')).toHaveText('Scene 37');
+  const actions = page.locator('#actions');
+  await actions.getByRole('button', { name: 'Walk to the marker', exact: true }).click();
+  await expect(actions.getByRole('button', { name: 'Greet the villager', exact: true })).toBeVisible();
+  await page.keyboard.press('KeyE');
+  await expect(page.getByText('Bulla! You’re home.', { exact: true })).toBeVisible();
+  await expect(page.locator('#scene-index')).toHaveText('The End · Scene 37');
+});
+
 test('clicks to walk and plays footsteps with sound effects enabled', async ({ page }) => {
   await page.addInitScript(() => {
     const createOscillator = AudioContext.prototype.createOscillator;
