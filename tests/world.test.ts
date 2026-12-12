@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import licenses from '../assets/LICENSES.json';
 import { act, advanceDuel, beginDuel, incomingAttack, isTelegraphing } from '../src/combat';
 import { canOccupy, levelIds, loadLevel, pathTo, pieces, type Point } from '../src/levels';
-import { stages } from '../src/scene-stage';
+import { adventureChoices, stages } from '../src/scene-stage';
 import { scenes } from '../src/story';
 
 describe('level layouts', () => {
@@ -37,6 +37,8 @@ describe('level layouts', () => {
     for (const scene of scenes) {
       const stage = stages[scene.id];
       const level = loadLevel(stage.level);
+      const labels = adventureChoices[scene.id];
+      if (labels) expect(labels, `Scene ${scene.id}`).toHaveLength(scene.choices.length);
       const markers: { point: Point; choice: number; label: string }[] = [...(stage.exits ?? [])];
       if (stage.encounter?.kind === 'choice') markers.push({ ...stage.encounter, point: stage.encounter.point ?? level.focus });
       for (const { point, choice, label } of markers) {

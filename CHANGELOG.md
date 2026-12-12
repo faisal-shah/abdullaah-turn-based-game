@@ -21,6 +21,8 @@
   the Black Keep on the skyline. Added softer contact shadows under characters.
 - Walk through the corridor archways to change scenes. The map now lifts
   into the player's hand during its pickup animation.
+- Shortened Adventure choices in the opening and key branches, with the
+  original phrasing available through Read story.
 - Added deeper mountain scenery, layered skies and a wider outdoor camera.
 - Added clickable world markers and removed overlapping equipment from
   character models.

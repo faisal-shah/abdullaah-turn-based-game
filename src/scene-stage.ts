@@ -42,6 +42,23 @@ const duel = (label: string, required = false, attacks?: readonly EnemyAttack[])
 const worldChoice = (label: string, choice: number, point?: Point): Encounter => ({ kind: 'choice', label, choice, point });
 const journalPoint = { x: -1, z: -1.3 };
 
+export const adventureChoices: Readonly<Partial<Record<number, readonly string[]>>> = {
+  1: ['Say nothing', 'Play along', 'Ask who he is'],
+  2: ['Grab the keys quietly', 'Tell him he dropped the keys'],
+  3: ['Strike his palms', 'Try to knock him out'],
+  4: ['Agree to learn', 'Refuse'],
+  6: ['Offer to help', 'Say it’s too dangerous'],
+  7: ['Take the weapons and run', 'Take the weapons and follow Imral'],
+  8: ['Take the job', 'Attack and run'],
+  10: ['Choose the left door', 'Surrender'],
+  11: ['Use the strange device', 'Slip away'],
+  12: ['Read the book', 'Follow Imral'],
+  21: ['Pocket the map', 'Leave the map behind'],
+  25: ['Head for the village', 'Steal a guard’s uniform'],
+  35: ['Head for the village', 'Find the traveler'],
+  48: ['Head for the Black Keep'],
+};
+
 export const stages: Record<number, SceneStage> = {
   1: { level: 'cell', character: 'mage', encounter: mage('Speak to Imral', 'Imral waits for your answer.') },
   2: { level: 'cell', encounter: worldChoice('Grab the keys', 0) },

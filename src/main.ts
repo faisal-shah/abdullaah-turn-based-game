@@ -1,6 +1,6 @@
 import './styles.css';
 import { choose, followLoop, getScene, loadProgress, memoryNotes, restart, retry, saveProgress, sceneOf, startProgress, totalEndings, type Progress } from './story';
-import { requiresDuel, stages } from './scene-stage';
+import { adventureChoices, requiresDuel, stages } from './scene-stage';
 import { loadLevel } from './levels';
 import { GameAudio } from './audio';
 import { choiceButton, element, renderBlock } from './ui';
@@ -223,11 +223,13 @@ function chooseInWorld(index: number): void {
 
 function renderChoices(): void {
   const scene = sceneOf(progress);
+  const labels = !reading() && !storyExpanded ? adventureChoices[scene.id] : undefined;
+  chapter.classList.toggle('compact-choices', Boolean(labels));
   const inWorldChoices = !reading() && (Boolean(stages[scene.id].exits) || (scene.id === 2 && world?.hasCellKey));
   choices.hidden = Boolean(inWorldChoices);
   choiceToggle.hidden = Boolean(inWorldChoices);
   const buttons = (inWorldChoices ? [] : scene.choices).map(({ text }, index) => {
-    const button = choiceButton(text, () => select(index), index + 1);
+    const button = choiceButton(labels?.[index] ?? text, () => select(index), index + 1);
     button.disabled = blocked() || Boolean(stagedChoice) || (!reading() && !world);
     return button;
   });
@@ -507,6 +509,7 @@ readScene.addEventListener('click', () => {
   storyExpanded = !storyExpanded;
   if (storyExpanded) showChoiceMenu(false);
   updateStoryPanel();
+  renderChoices();
 });
 choiceToggle.addEventListener('click', () => showChoiceMenu(!chapter.classList.contains('choices-open')));
 worldMarker.addEventListener('click', () => {

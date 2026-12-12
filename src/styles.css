@@ -162,6 +162,15 @@ kbd { padding: 2px 4px; border: 1px solid #80705288; border-radius: 3px; backgro
 }
 .performing .chapter, .traveling .chapter { visibility: hidden; }
 .chapter-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 11px 17px 8px; }
+.chapter.compact-choices { width: min(46vw, 565px); }
+.compact-choices .choices { display: flex; flex-wrap: wrap; gap: 6px; }
+.compact-choices .choice {
+  flex: 1 1 auto;
+  width: auto;
+  grid-template-columns: auto minmax(0, 1fr);
+  font: 550 .88rem/1.3 system-ui, sans-serif;
+}
+.compact-choices .choice-arrow { display: none; }
 .chapter-tools { display: flex; gap: 5px; flex: none; }
 .choice-toggle { display: none; }
 .scene-index { color: var(--gold); font: 650 .61rem var(--heading); letter-spacing: .12em; }
@@ -238,6 +247,7 @@ dialog::backdrop { background: #080b09bf; backdrop-filter: blur(3px); }
 
 @media (max-width: 760px) and (orientation: portrait) {
   .chapter { left: var(--left); right: var(--right); width: auto; transform: none; max-height: 60svh; }
+  .chapter.compact-choices { width: auto; }
   .stage-foot, .interaction { bottom: calc(var(--bottom) + var(--chapter-height, 0px) + 9px); }
   .interaction { max-width: min(215px, calc(100vw - 159px - var(--left) - var(--right))); }
   .stage-control { display: none; }
@@ -250,6 +260,7 @@ dialog::backdrop { background: #080b09bf; backdrop-filter: blur(3px); }
 @media (orientation: landscape) and (max-height: 550px) {
   :root { --edge: 9px; }
   .chapter { width: min(57vw, 675px); max-height: min(72svh, calc(100svh - 64px)); }
+  .chapter.compact-choices { width: min(56vw, 565px); }
   .chapter-head { padding: 7px 11px 5px; }
   .game:not(.reading) .choice-toggle { display: inline-block; }
   .game:not(.reading) .chapter:not(.choices-open) .choices { display: none; }

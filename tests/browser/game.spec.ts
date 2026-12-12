@@ -39,6 +39,10 @@ test('loads the production build at the Pages subpath, branches and saves', asyn
   page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
   await open(page);
   await expect(page.getByRole('heading', { name: 'Waking in the cell' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Say nothing', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Read story' }).click();
+  await expect(page.getByRole('button', { name: /Say nothing and stare/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Hide story' }).click();
   await page.keyboard.press('1');
   await expect(page.getByRole('heading', { name: 'Silence' })).toBeVisible();
   await open(page);
@@ -178,7 +182,7 @@ test('clicks to walk and plays footsteps with sound effects enabled', async ({ p
 
 test('enters the training duel, enables choices after victory and exposes story mode', async ({ page }) => {
   await open(page, '?scene=7');
-  const nextChoice = page.getByRole('button', { name: /Take the weapons and do what/ });
+  const nextChoice = page.getByRole('button', { name: 'Take the weapons and follow Imral', exact: true });
   await expect(nextChoice).toBeDisabled();
   await page.keyboard.down('KeyW');
   await page.keyboard.down('KeyD');
