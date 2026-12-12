@@ -12,9 +12,14 @@ declare global { interface Window { __ready: boolean } }
 
 const game = element('game');
 const viewport = element('viewport');
+const worldMarker = element<HTMLButtonElement>('world-marker');
 const sceneIndex = element('scene-index');
 const title = element('scene-title');
 const prose = element('scene-text');
+const chapter = element('chapter');
+const chapterBody = element('chapter-body');
+const readScene = element<HTMLButtonElement>('read-scene');
+const choiceToggle = element<HTMLButtonElement>('choice-toggle');
 const stageQuote = element('stage-quote');
 const scroll = element('chapter-scroll');
 const readMore = element<HTMLButtonElement>('read-more');
@@ -32,6 +37,7 @@ const settingsView = element<HTMLButtonElement>('settings-view');
 const soundToggle = element<HTMLButtonElement>('sound-toggle');
 const qualityToggle = element<HTMLButtonElement>('quality-toggle');
 const audio = new GameAudio();
+const reduceMotion = matchMedia('(prefers-reduced-motion: reduce)');
 
 const browserStorage = {
   getItem: (key: string) => localStorage.getItem(key),
@@ -58,6 +64,9 @@ let worldStatus: WorldStatus = { mode: 'quiet', label: '' };
 let actionMode = '';
 let requiredDuelWon = false;
 let stagedChoice = '';
+let traveling = false;
+let storyExpanded = false;
+let continueInPlace = false;
 
 function storePreferences(): void {
   try { browserStorage.setItem(preferencesKey, JSON.stringify(preferences)); }
@@ -84,27 +93,63 @@ function updateSave(): void {
   save.textContent = saveProgress(browserStorage, progress) ? 'Saved on this device' : 'Browser storage unavailable';
 }
 
-function go(next: Progress): void {
-  if (next === progress) return;
+function finishTravel(): void {
+  const resumeFocus = traveling && !paused();
+  traveling = false;
+  game.classList.remove('traveling');
+  if (resumeFocus) title.focus({ preventScroll: true });
+}
+
+function commitProgress(next: Progress): void {
+  continueInPlace = Boolean(world) && !reading() && next.path.length === progress.path.length + 1;
   progress = next;
   updateSave();
   renderScene(true);
+  if (reading() || !world) finishTravel();
+}
+
+function go(next: Progress): void {
+  if (next === progress || traveling) return;
+  if (!world || reading() || reduceMotion.matches) {
+    commitProgress(next);
+    return;
+  }
+  traveling = true;
+  window.__ready = false;
+  game.classList.add('traveling');
+  world.clearInput();
+  window.setTimeout(() => commitProgress(next), 220);
 }
 
 function blocked(): boolean {
   return !reading() && requiresDuel(stages[sceneOf(progress).id]) && !requiredDuelWon;
 }
 
-function animateChoice(next: Progress, label: string, delay: number): void {
-  const current = progress;
+function setStagedChoice(label: string): void {
   stagedChoice = label;
+  game.classList.toggle('performing', Boolean(label));
+}
+
+function animateChoice(next: Progress, label: string, animation: number | Promise<boolean>): void {
+  const current = progress;
+  setStagedChoice(label);
   renderChoices();
   renderInteraction();
-  window.setTimeout(() => { if (progress === current) go(next); }, delay);
+  const finish = (completed: boolean) => {
+    if (progress !== current || traveling) return;
+    if (completed || reading()) go(next);
+    else {
+      setStagedChoice('');
+      renderChoices();
+      renderInteraction();
+    }
+  };
+  if (typeof animation === 'number') window.setTimeout(() => finish(true), animation);
+  else void animation.then(finish);
 }
 
 function select(index: number): void {
-  if (blocked() || stagedChoice || paused()) return;
+  if (blocked() || stagedChoice || paused() || traveling || (!reading() && !world)) return;
   const scene = sceneOf(progress);
   const next = choose(progress, index);
   if (next === progress) return;
@@ -112,13 +157,11 @@ function select(index: number): void {
     const word = scene.choices[index].target === 19 ? 'fire' : 'ripples';
     world.cast(word);
     audio.play(word);
-    animateChoice(next, 'Casting…', 570);
+    animateChoice(next, 'Casting…', 850);
     return;
   }
   if (scene.id === 2 && index === 0 && world && !reading()) {
-    world.takeKeys();
-    audio.play('keys');
-    animateChoice(next, 'Picking up the keys…', 320);
+    animateChoice(next, 'Picking up the keys…', world.takeKeys());
     return;
   }
   audio.play('choice');
@@ -128,7 +171,7 @@ function select(index: number): void {
 function chooseInWorld(index: number): void {
   const { id } = sceneOf(progress);
   const encounter = stages[id].encounter;
-  if (id !== 2 && encounter?.kind === 'choice' && !blocked() && !stagedChoice && !paused()) {
+  if (id !== 2 && encounter?.kind === 'choice' && !blocked() && !stagedChoice && !paused() && !traveling) {
     const next = choose(progress, index);
     if (next !== progress) {
       audio.play(id === 10 || id === 11 ? 'door' : 'paper');
@@ -141,7 +184,7 @@ function renderChoices(): void {
   const scene = sceneOf(progress);
   const buttons = scene.choices.map(({ text }, index) => {
     const button = choiceButton(text, () => select(index), index + 1);
-    button.disabled = blocked() || Boolean(stagedChoice);
+    button.disabled = blocked() || Boolean(stagedChoice) || (!reading() && !world);
     return button;
   });
   choices.replaceChildren(...buttons);
@@ -179,6 +222,10 @@ function actionButton(label: string, key: string | null, perform: () => void): H
 function renderInteraction(): void {
   const status = worldStatus;
   const stage = stages[sceneOf(progress).id];
+  if (status.mode === 'away' || status.mode === 'near') {
+    const prefix = status.mode === 'away' ? 'Approach the marker to' : 'Use the marker to';
+    worldMarker.setAttribute('aria-label', `${prefix} ${status.label.toLowerCase()}`);
+  }
   interaction.hidden = status.mode === 'quiet' && !stagedChoice && Boolean(world);
   objective.textContent = stagedChoice ? stagedChoice
     : !world ? 'Loading the 3D world…'
@@ -245,18 +292,35 @@ function worldFailed(): void {
   worldAvailable = false;
   world?.dispose();
   world = undefined;
+  finishTravel();
   applyView();
   window.__ready = true;
   save.textContent = 'Story mode · 3D unavailable on this device';
+}
+
+function showWorldMarker(position?: { x: number; y: number }): void {
+  worldMarker.hidden = !position;
+  if (position) {
+    worldMarker.style.left = `${position.x}%`;
+    worldMarker.style.top = `${position.y}%`;
+  }
 }
 
 function enterWorld(): void {
   if (!world || reading()) return;
   const id = sceneOf(progress).id;
   const begun = progress;
+  const keepPosition = continueInPlace;
+  continueInPlace = false;
   window.__ready = false;
-  void world.enter(id, stages[id]).then(() => {
-    if (begun === progress) window.__ready = true;
+  void world.enter(id, stages[id], keepPosition).then(() => {
+    const reveal = () => {
+      if (begun !== progress) return;
+      finishTravel();
+      window.__ready = true;
+    };
+    if (traveling) requestAnimationFrame(reveal);
+    else reveal();
   }).catch(() => { if (begun === progress) worldFailed(); });
 }
 
@@ -268,10 +332,25 @@ function renderProse(): void {
   stageQuote.replaceChildren(...(endingQuote ? [renderBlock(endingQuote)] : []));
 }
 
+function updateStoryPanel(): void {
+  chapterBody.hidden = !reading() && !storyExpanded;
+  readScene.hidden = reading();
+  readScene.textContent = storyExpanded ? 'Hide story' : 'Read story';
+  readScene.setAttribute('aria-expanded', String(storyExpanded));
+}
+
+function showChoiceMenu(expanded: boolean): void {
+  chapter.classList.toggle('choices-open', expanded);
+  choiceToggle.textContent = expanded ? 'Hide choices' : 'Choices';
+  choiceToggle.setAttribute('aria-expanded', String(expanded));
+}
+
 function applyView(): void {
   const showWorld = !reading();
   game.classList.toggle('reading', !showWorld);
+  document.body.classList.toggle('story-mode', !showWorld);
   renderProse();
+  updateStoryPanel();
   updateSettings();
   renderChoices();
   if (!showWorld) {
@@ -294,6 +373,7 @@ function applyView(): void {
   creatingWorld = import('./world').then(({ World }) => World.create(viewport, {
     status: acceptWorldStatus, choice: chooseInWorld, sound: (event) => audio.play(event),
     ambient: (outdoors, fire) => audio.ambience(outdoors, fire), unavailable: worldFailed,
+    marker: showWorldMarker,
   })).then((created) => {
     world = created;
     world.setQuality(preferences.low);
@@ -306,8 +386,10 @@ function renderScene(focus: boolean): void {
   const scene = sceneOf(progress);
   const stage = stages[scene.id];
   requiredDuelWon = false;
-  stagedChoice = '';
+  showChoiceMenu(false);
+  setStagedChoice('');
   worldStatus = { mode: 'quiet', label: '' };
+  showWorldMarker();
   displayedStage = 0;
   world?.clearInput();
   sceneIndex.textContent = scene.ending ? `The End · Scene ${scene.id}` : `Scene ${String(scene.id).padStart(2, '0')}`;
@@ -317,7 +399,7 @@ function renderScene(focus: boolean): void {
   element('journal-count').textContent = String(progress.endings.length);
   applyView();
   scroll.scrollTop = 0;
-  if (focus) title.focus({ preventScroll: true });
+  if (focus && !traveling) title.focus({ preventScroll: true });
 }
 
 function openJournal(): void {
@@ -355,6 +437,7 @@ function openJournal(): void {
 }
 
 function toggleView(): void {
+  if (traveling) return;
   preferences.reading = !preferences.reading;
   storePreferences();
   if (!reading() && settings.open) settings.close();
@@ -362,6 +445,16 @@ function toggleView(): void {
 }
 
 back.addEventListener('click', () => go(retry(progress)));
+readScene.addEventListener('click', () => {
+  storyExpanded = !storyExpanded;
+  if (storyExpanded) showChoiceMenu(false);
+  updateStoryPanel();
+});
+choiceToggle.addEventListener('click', () => showChoiceMenu(!chapter.classList.contains('choices-open')));
+worldMarker.addEventListener('click', () => {
+  const bounds = worldMarker.getBoundingClientRect();
+  world?.walkAt(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2);
+});
 view.addEventListener('click', toggleView);
 settingsView.addEventListener('click', toggleView);
 element('journal-open').addEventListener('click', openJournal);
@@ -395,7 +488,7 @@ document.addEventListener('keydown', enableSavedAudio);
 
 const keyActions: Record<string, DuelAction> = { KeyJ: 'strike', KeyK: 'parry', KeyL: 'dodge' };
 document.addEventListener('keydown', (event) => {
-  if (paused() || event.altKey || event.ctrlKey || event.metaKey) return;
+  if (paused() || traveling || event.altKey || event.ctrlKey || event.metaKey) return;
   if (event.target === scroll && event.code.startsWith('Arrow')) return;
   if (world?.input(event.code, true)) { event.preventDefault(); return; }
   if (event.repeat) return;
@@ -429,6 +522,10 @@ function indicateOverflow(): void {
 const readingSize = new ResizeObserver(indicateOverflow);
 readingSize.observe(scroll);
 readingSize.observe(prose);
+const chapterSize = new ResizeObserver(() => {
+  game.style.setProperty('--chapter-height', `${chapter.getBoundingClientRect().height}px`);
+});
+chapterSize.observe(chapter);
 scroll.addEventListener('scroll', indicateOverflow, { passive: true });
 readMore.addEventListener('click', () => scroll.scrollBy({ top: scroll.clientHeight * .75 }));
 

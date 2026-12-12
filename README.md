@@ -13,13 +13,15 @@ Progress, endings and settings save in the current browser.
 | --- | --- | --- |
 | Move | WASD, arrow keys, or click the ground | Tap the ground, drag in the world, or use the on-screen arrows |
 | Sprint | Hold Shift while moving | — |
-| Approach or interact | E | Tap the action next to the marker prompt |
+| Approach or interact | E or click the marker | Tap the marker or its action button |
 | Strike, parry, dodge | J, K, L | Tap the duel buttons |
 | Choose a story option or cast a word | 1, 2, 3 | Tap its button |
 
-Landscape keeps the world and choices side by side on phones. **Story mode** in Settings
-plays the whole script through choices alone and remains available when WebGL 2
-is unavailable. The journal keeps discovered endings when you retry or restart.
+The 3D world fills the browser window. Open **Read story** for the current
+scene’s full text. In a short landscape window, tap **Choices** to open the
+scene’s options. **Story mode** in Settings plays the script through choices
+alone and remains available when WebGL 2 is unavailable. The journal keeps
+discovered endings when you retry or restart.
 Use the marked passages, lever, journal and map in the 3D world to make story
 choices as you explore.
 

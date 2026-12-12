@@ -19,6 +19,9 @@ test('loads the production build at the Pages subpath, branches and saves', asyn
   await page.getByRole('button', { name: 'Previous choice' }).click();
   await expect(page.getByRole('heading', { name: 'Waking in the cell' })).toBeVisible();
   await page.keyboard.press('3');
+  await expect(page.locator('#scene-index')).toBeVisible();
+  await expect(page.locator('#scene-index')).toContainText('Scene 04');
+  await expect(page.getByRole('heading', { name: /Who are YOU/ })).toBeVisible();
   await page.keyboard.press('1');
   await page.waitForFunction(() => window.__ready);
   await page.getByRole('button', { name: 'Say "Ripples!"' }).click();
@@ -31,9 +34,12 @@ test('discovers the loop, preserves the journal and keeps scene previews separat
   for (const [key, id] of [['1', '02'], ['1', '05'], ['2', '12'], ['1', '25'], ['2', '38']]) {
     await page.keyboard.press(key);
     await expect(page.locator('#scene-index')).toContainText(`Scene ${id}`);
+    await expect(page.locator('#scene-index')).toBeVisible();
   }
+  await page.getByRole('button', { name: 'Read story' }).click();
   await expect(page.getByText('Sun Tzu, "Black Moth"')).toBeVisible();
   await page.getByRole('button', { name: 'Wake in the cell again' }).click();
+  await expect(page.getByRole('heading', { name: 'Waking in the cell' })).toBeVisible();
   await page.getByRole('button', { name: 'Journal' }).click();
   await expect(page.getByText('A feeling of home')).toBeVisible();
   await expect(page.getByText('Returns to the cell through the loop: 1')).toBeVisible();
@@ -43,6 +49,20 @@ test('discovers the loop, preserves the journal and keeps scene previews separat
   await open(page);
   await expect(page.getByRole('heading', { name: 'Waking in the cell' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Journal 1' })).toBeVisible();
+});
+
+test('fills the window and shows the key pickup before traveling', async ({ page }) => {
+  await open(page, '?scene=2');
+  const viewport = await page.locator('#viewport').boundingBox();
+  expect(viewport).toEqual({ x: 0, y: 0, ...page.viewportSize() });
+  await expect(page.locator('#chapter-body')).toBeHidden();
+  await page.getByRole('button', { name: 'Read story' }).click();
+  await expect(page.getByText(/the crazed man has dropped his ring of keys/)).toBeVisible();
+  await page.getByRole('button', { name: 'Hide story' }).click();
+  await page.getByRole('button', { name: /Grab the keys quietly/ }).click();
+  await expect(page.getByText('Picking up the keys…', { exact: true })).toBeVisible();
+  await expect(page.locator('#scene-index')).toHaveText('Scene 02');
+  await expect(page.getByRole('heading', { name: 'The keys', exact: true })).toBeVisible();
 });
 
 test('falls back to playable story mode when WebGL is unavailable', async ({ page }) => {
@@ -98,8 +118,7 @@ test('clicks to walk and plays footsteps with sound effects enabled', async ({ p
   await page.getByRole('button', { name: 'Off', exact: true }).click();
   await page.getByRole('button', { name: 'Close' }).click();
   const heard = Number(await page.locator('html').getAttribute('data-tone-count'));
-  const place = (await page.locator('.viewport').boundingBox())!;
-  await page.mouse.click(place.x + place.width * .71, place.y + place.height * .5);
+  await page.getByRole('button', { name: 'Approach the marker to speak to imral' }).click();
   await expect(page.getByRole('button', { name: 'Speak to Imral', exact: true })).toBeVisible();
   await expect.poll(async () => Number(await page.locator('html').getAttribute('data-tone-count'))).toBeGreaterThan(heard);
 });
@@ -110,7 +129,7 @@ test('enters the training duel, enables choices after victory and exposes story 
   await expect(nextChoice).toBeDisabled();
   await page.keyboard.down('KeyW');
   await page.keyboard.down('KeyD');
-  await expect(page.getByRole('button', { name: 'Practice sparring' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Practice sparring', exact: true })).toBeVisible();
   await page.keyboard.up('KeyW');
   await page.keyboard.up('KeyD');
   await page.keyboard.press('KeyE');
@@ -138,14 +157,15 @@ test('fits landscape phone controls and supports touch choices and movement', as
   expect(right).not.toBeNull();
   const points = [up!, right!].map(({ x, y, width, height }, id) => ({ x: x + width / 2, y: y + height / 2, id }));
   await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: points });
-  await expect(page.getByRole('button', { name: 'Practice sparring' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Practice sparring', exact: true })).toBeVisible();
   await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-  await page.getByRole('button', { name: 'Practice sparring' }).tap();
+  await page.getByRole('button', { name: 'Practice sparring', exact: true }).tap();
   await expect(page.getByRole('button', { name: 'Parry', exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(844);
   await open(page, '?scene=1');
   const place = (await page.locator('.viewport').boundingBox())!;
-  const start = { x: place.x + place.width * .48, y: place.y + place.height * .55, id: 0 };
+  const chapter = (await page.locator('.chapter').boundingBox())!;
+  const start = { x: place.x + place.width * .36, y: chapter.y - 24, id: 0 };
   await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [start] });
   await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ ...start, x: start.x + 52, y: start.y - 38 }] });
   await expect(page.locator('#joystick')).toBeVisible();
@@ -153,6 +173,8 @@ test('fits landscape phone controls and supports touch choices and movement', as
   await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await expect(page.locator('#joystick')).toBeHidden();
   await open(page, '?scene=9');
+  await expect(page.getByRole('button', { name: 'Say "Combustion!"' })).toBeHidden();
+  await page.getByRole('button', { name: 'Choices', exact: true }).tap();
   await page.getByRole('button', { name: 'Say "Combustion!"' }).tap();
   await expect(page.getByRole('heading', { name: '"Combustion!"' })).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });

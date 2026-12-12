@@ -2,7 +2,7 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#101211" />
     <meta name="description" content="Abdullaah's branching adventure through the dungeons and strongholds of Morvane." />
     <link rel="icon" href="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAACAAAAAgCAYAAABzenr0AAAAf0lEQVR42mNgGAVo4NjCzP+0xKMOGHXA8HGAroIICh5ZDkC3nBRHDH0HYLOQFEcMHwcQK05VB+DzKbGhQLYDcCU8UhPkqAPIcgApqZyQ2sHvAGyOILW8x6WerLYhORUONj0D1kgd0JbygDbXB7TPMKAdlwHrQQ1oN260Q0sJAAC8fKD8dKMITgAAAABJRU5ErkJggg==" />
@@ -25,8 +25,10 @@
         <div class="viewport" id="viewport"></div>
         <div class="joystick" id="joystick" aria-hidden="true" hidden><span></span></div>
         <div class="stage-shade" aria-hidden="true"></div>
+        <div class="scene-curtain" aria-hidden="true"></div>
         <div class="stage-quote" id="stage-quote" hidden></div>
         <div class="location-label"><span class="location-dot" aria-hidden="true"></span><span id="location"></span></div>
+        <button class="world-marker" id="world-marker" type="button" hidden><span aria-hidden="true"></span></button>
         <div class="stage-state" id="stage-state"></div>
         <div class="interaction" id="interaction" hidden>
           <p id="objective" role="status"></p>
@@ -44,12 +46,18 @@
         </div>
       </section>
 
-      <article class="chapter" aria-labelledby="scene-title">
+      <article class="chapter" id="chapter" aria-labelledby="scene-title">
         <header class="chapter-head">
-          <div class="scene-index" id="scene-index"></div>
-          <h1 id="scene-title" tabindex="-1"></h1>
+          <div>
+            <div class="scene-index" id="scene-index"></div>
+            <h1 id="scene-title" tabindex="-1"></h1>
+          </div>
+          <div class="chapter-tools">
+            <button class="utility choice-toggle" id="choice-toggle" type="button" aria-controls="choices" aria-expanded="false">Choices</button>
+            <button class="utility" id="read-scene" type="button" aria-controls="chapter-body" aria-expanded="false">Read story</button>
+          </div>
         </header>
-        <div class="chapter-body">
+        <div class="chapter-body" id="chapter-body" hidden>
           <div class="chapter-scroll" id="chapter-scroll" tabindex="0" aria-label="Scene text">
             <div id="scene-text" class="scene-text"></div>
           </div>

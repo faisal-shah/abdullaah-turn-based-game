@@ -2,6 +2,13 @@
 
 ## Development
 
+- Made the 3D adventure fill the window, with a compact choice overlay and
+  expandable story text.
+- Animated waking in the cell and walking to pick up the keyring. Added fades
+  between scenes.
+- Added deeper mountain scenery, layered skies and a wider outdoor camera.
+- Added clickable world markers and removed overlapping equipment from
+  character models.
 - Connected the forked passages, keys, library lever, journal, castle door and
   map to their story choices in the 3D world.
 - Built separate layouts for the corridor dead end, temple trail and interior,

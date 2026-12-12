@@ -18,7 +18,8 @@ copies and strip character clips the game does not use.
 The character packs have matching clip names. The retained clips include `Idle`,
 `Walking_A`, `Running_A`, `Interact`, `Block`, `Dodge_Backward`, `Hit_A`,
 `Death_A`, `Spellcast_Shoot`, melee attacks and a ready pose. The source names
-and their in-game uses are in `src/animation-names.ts`.
+and their in-game uses are in `src/animation-names.ts`. The player also retains
+`Lie_Pose`, `Lie_StandUp` and `PickUp` for the opening and key pickup animations.
 
 | Location | Pieces and dressing |
 | --- | --- |

@@ -9,6 +9,13 @@ export type Prop = typeof props[number];
 const loader = new GLTFLoader();
 const loaded = new Map<string, Promise<GLTF>>();
 const models = new Map<Prop, THREE.Group>();
+const rogueGear = ['1H_Crossbow', '2H_Crossbow', 'Throwable'];
+const unusedGear: Partial<Record<Character, readonly string[]>> = {
+  player: rogueGear,
+  hooded: rogueGear,
+  mage: ['Spellbook_open', 'Spellbook', '1H_Wand'],
+  guard: ['1H_Sword_Offhand', '2H_Sword', 'Rectangle_Shield', 'Round_Shield', 'Spike_Shield'],
+};
 
 function load(name: Prop | Character): Promise<GLTF> {
   const existing = loaded.get(name);
@@ -31,6 +38,7 @@ export class Actor {
   readonly object = new THREE.Group();
   private readonly mixer: THREE.AnimationMixer;
   private readonly figure: THREE.Object3D;
+  private readonly hand?: THREE.Object3D;
   private readonly additions: Array<{ dispose: () => void }> = [];
   private readonly actions = new Map<AnimationName, THREE.AnimationAction>();
   private current?: THREE.AnimationAction;
@@ -39,8 +47,10 @@ export class Actor {
 
   private constructor(gltf: GLTF, character: Character, imralHood?: GLTF) {
     const figure = this.figure = clone(gltf.scene);
-    if (character === 'mage') {
-      for (const name of ['Spellbook_open', 'Spellbook']) figure.getObjectByName(name)?.removeFromParent();
+    this.hand = figure.getObjectByName('handslotr') ?? figure.getObjectByName('handslot.r');
+    for (const name of unusedGear[character] ?? []) {
+      const gear = figure.getObjectByName(name);
+      if (gear) gear.visible = false;
     }
     if (imralHood) this.dressImral(imralHood);
     const bounds = new THREE.Box3().setFromObject(figure);
@@ -67,6 +77,13 @@ export class Actor {
   }
 
   update(delta: number): void { this.mixer.update(delta); }
+
+  duration(animation: AnimationName): number { return this.actions.get(animation)?.getClip().duration ?? 0; }
+
+  keyHandPosition(target: THREE.Vector3): THREE.Vector3 {
+    if (this.hand) return this.hand.getWorldPosition(target);
+    return target.copy(this.object.position).add(new THREE.Vector3(.22, .92, 0));
+  }
 
   private dressImral(hooded: GLTF): void {
     const head = this.figure.getObjectByName('Mage_Head');
@@ -131,10 +148,8 @@ export class Actor {
   }
 
   poseFallen(): void {
-    const fall = this.actions.get('fall');
-    if (!fall) return;
     this.animate('fall', true);
-    this.update(fall.getClip().duration);
+    this.update(this.duration('fall'));
   }
 
   animate(name: AnimationName, once = false): void {

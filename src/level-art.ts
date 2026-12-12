@@ -70,6 +70,8 @@ export class LevelArt {
   private readonly spells: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>[] = [];
   private readonly exits: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>[] = [];
   private readonly key?: THREE.Group;
+  private readonly keyStart?: THREE.Vector3;
+  private keyHeld = false;
   private readonly magicTarget?: THREE.Group;
   private readonly magicBase: THREE.Vector3;
   private kind?: 'fire' | 'ripples' | 'souls';
@@ -93,6 +95,7 @@ export class LevelArt {
       }
     }
     if (!style.outdoors || level.theme === 'tower') this.shape(box, 0, -.55, 0, level.width, 1.1, level.depth, 0x303b37);
+    if (level.theme === 'tower') this.shape(box, 0, -2.46, 0, level.width - .52, 3.7, level.depth - .52, 0x44474d);
     for (const tile of level.tiles) {
       const divider = stage.level === 'corridors' && tile.x === 0 && (tile.row === 1 || tile.row === 2);
       this.tile(tile, level, style, divider);
@@ -111,7 +114,8 @@ export class LevelArt {
     if (sceneId === 2) {
       this.key = propModel('key').clone();
       this.key.position.set(level.focus.x, .15, level.focus.z);
-      this.key.scale.setScalar(.9);
+      this.keyStart = this.key.position.clone();
+      this.key.scale.setScalar(.78);
       this.object.add(this.key);
     }
     if ([9, 19, 20].includes(sceneId)) {
@@ -183,16 +187,16 @@ export class LevelArt {
     const { x, z, row, col, piece } = tile;
     const seed = Math.abs(Math.sin(row * 127.1 + col * 61.78));
     const varied = new THREE.Color(style.floor).multiplyScalar(.83 + seed * .27).getHex();
+    const foreground = row === level.depth / tileSize - 1 || col === level.width / tileSize - 1;
     if (style.outdoors && level.theme !== 'tower') {
       if (seed > .4 && piece === '.') this.shape(rock, x + .51, .05, z + .63, .23, .09, .15, varied, seed * 5);
     } else this.model('floor', x, 0, z, 1, 1, 1, Math.floor(seed * 4) * Math.PI / 2, varied);
 
     if (piece === '#' || piece === 'a' || (piece === 'g' && row === 0) || (piece === 't' && row === 0) || piece === 'f' || (piece === 'c' && row === 0)) {
-      const edge = row === level.depth / tileSize - 1 || col === level.width / tileSize - 1;
       const side = (col === 0 || col === level.width / tileSize - 1) && row > 0 && row < level.depth / tileSize - 1;
       const angle = side ? Math.PI / 2 : 0;
       const asset = piece === 'a' ? 'arch' : piece === 'g' ? 'grate' : 'wall';
-      const height = cutaway ? .32 : level.theme === 'tower' ? .36 : edge ? .21 : style.outdoors ? .72 : 1.02;
+      const height = cutaway ? .32 : level.theme === 'tower' ? .36 : foreground ? .21 : style.outdoors ? .72 : 1.02;
       this.model(asset, x, 0, z, .5, height, 1, angle, style.wall);
       if (piece === 'f') this.model('banner', x, 2.2, z + .55, .74);
       if (piece === 't') this.torch(x, 2.18, z + .49, true);
@@ -208,7 +212,7 @@ export class LevelArt {
     if (piece === 'r' && !style.outdoors) this.model('crate', x, 0, z, .67);
     if (piece === 'r' && style.outdoors) this.shape(rock, x, .24, z, .73, .6, .52, stone, seed * 3);
     if (piece === 'c') this.model('column', x, 0, z, 1, 2.7, 1, 0, style.wall);
-    if (piece === '^') this.tree(x, z, seed, level.theme);
+    if (piece === '^') this.tree(x, z, seed, level.theme, foreground);
     if (piece === 'H') this.house(x, z, seed);
     if (piece === 'm') this.market(x, z);
     if (piece === 'w') this.well(x, z);
@@ -243,12 +247,12 @@ export class LevelArt {
     this.torches.push({ flame, light, seed: x + z });
   }
 
-  private tree(x: number, z: number, seed: number, theme: Theme): void {
+  private tree(x: number, z: number, seed: number, theme: Theme, foreground: boolean): void {
     if (theme === 'wilds' || theme === 'battlefield') {
       this.shape(rock, x, .32 + seed * .34, z, .62 + seed * .35, .51 + seed, .67, 0x666660, seed * 4);
       return;
     }
-    const height = 1.65 + seed * 1.85;
+    const height = (1.65 + seed * 1.85) * (foreground ? .43 : 1);
     this.shape(cylinder, x, height * .34, z, .15, height * .67, .14, 0x593927);
     if (theme === 'village' && seed > .53) {
       this.shape(rock, x, height * .88, z, .89, .95, .73, 0x696c3f, seed * 5);
@@ -547,7 +551,7 @@ export class LevelArt {
       this.magicTarget.rotation.set(lift * .26, reducedMotion ? .4 : time * .57, lift * -.25);
     }
     if (this.key) {
-      this.key.rotation.y = reducedMotion ? .5 : time * .9;
+      if (!this.keyHeld) this.key.rotation.y = reducedMotion ? .5 : time * .9;
       if (this.pull) {
         const fraction = Math.min(1, (time - this.pull.started) * 2.35);
         this.key.position.lerpVectors(this.pull.start, this.pull.target, fraction);
@@ -570,7 +574,13 @@ export class LevelArt {
     if (point) this.destination.position.set(point.x, .08, point.z);
   }
 
-  collectKey(): void { this.key?.removeFromParent(); }
+  holdKey(hand: THREE.Vector3, amount: number): void {
+    if (!this.key || !this.keyStart) return;
+    this.key.position.lerpVectors(this.keyStart, hand, amount);
+    this.key.rotation.set(.6 * amount, this.key.rotation.y, -.34 * amount);
+    this.key.scale.setScalar(THREE.MathUtils.lerp(.78, .55, amount));
+    this.keyHeld = amount === 1;
+  }
 
   nearbyFire(point: Point): number {
     const distance = this.torches.reduce((nearest, { flame }) => Math.min(nearest, Math.hypot(point.x - flame.position.x, point.z - flame.position.z)), 6);
