@@ -147,7 +147,7 @@ function setStagedChoice(label: string): void {
   game.classList.toggle('performing', Boolean(label));
 }
 
-function animateChoice(next: Progress | undefined, label: string, animation: number | Promise<boolean>): void {
+function animateChoice(next: Progress | undefined, label: string, animation: Promise<boolean>): void {
   const current = progress;
   setStagedChoice(label);
   renderChoices();
@@ -161,8 +161,7 @@ function animateChoice(next: Progress | undefined, label: string, animation: num
       renderInteraction();
     }
   };
-  if (typeof animation === 'number') window.setTimeout(() => finish(true), animation);
-  else void animation.then(finish);
+  void animation.then(finish);
 }
 
 function select(index: number): void {
@@ -188,6 +187,10 @@ function select(index: number): void {
     animateChoice(undefined, 'Picking up the keys…', world.takeKeys());
     return;
   }
+  if (scene.id === 10 && index === 0 && world && !reading()) {
+    animateChoice(next, 'Pushing open the door…', world.pushCastleDoor());
+    return;
+  }
   if (scene.id === 11 && index === 0 && world && !reading()) {
     animateChoice(next, 'Pulling the lever…', world.pullLever());
     return;
@@ -206,7 +209,6 @@ function select(index: number): void {
 
 function chooseInWorld(index: number): void {
   const { id } = sceneOf(progress);
-  const encounter = stages[id].encounter;
   if (worldStatus.mode === 'exits') {
     if (reading() || choiceLocked(index) || stagedChoice || paused() || traveling) return;
     audio.play('choice');
@@ -217,13 +219,7 @@ function chooseInWorld(index: number): void {
     if (!stagedChoice && !paused() && !traveling) animateChoice(undefined, 'Unlocking the door…', world.unlockCellGate());
     return;
   }
-  if (![2, 11, 12, 21].includes(id) && encounter?.kind === 'choice' && !blocked() && !stagedChoice && !paused() && !traveling) {
-    const next = choose(progress, index);
-    if (next !== progress) {
-      audio.play(id === 10 ? 'door' : 'paper');
-      animateChoice(next, encounter.label, 350);
-    }
-  } else select(index);
+  select(index);
 }
 
 function renderChoices(): void {

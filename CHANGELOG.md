@@ -37,6 +37,8 @@
   camera, especially on narrow screens.
 - Animated the journal cover opening on the desk. The next scene starts
   after the page rustle and the writing is visible.
+- Added timber doors to the castle chase. The player pushes the left door
+  open and walks through it before reaching the corpse room.
 - Added deeper mountain scenery, layered skies and a wider outdoor camera.
 - Added clickable world markers and removed overlapping equipment from
   character models.

@@ -81,6 +81,7 @@ export class LevelArt {
   private readonly map?: { sheet: THREE.Group; floor: THREE.Vector3 };
   private keyHeld = false;
   private cellGate?: Gate;
+  private readonly castleDoors: { opening: Point; hinge: THREE.Group }[] = [];
   private counterweight?: {
     gate: Gate; stone: THREE.Group; plate: THREE.Group;
     rune: THREE.MeshLambertMaterial; inlay: THREE.MeshLambertMaterial;
@@ -116,7 +117,10 @@ export class LevelArt {
       const divider = stage.level === 'corridors' && tile.x === 0 && (tile.row === 1 || tile.row === 2);
       const cellGate = stage.level === 'cell' && tile.piece === 'a' && tile.row === 0;
       const forkArch = stage.counterweight && tile.piece === 'a' && tile.row === 0;
-      if (sceneId === 35 && tile.piece === 'a') {
+      if (sceneId === 10 && tile.piece === 'a' && tile.x !== 0) {
+        this.tile({ ...tile, piece: '.' }, level, style, false);
+        this.buildCastleDoor(tile);
+      } else if (sceneId === 35 && tile.piece === 'a') {
         this.buildGateFrame(tile);
       } else if (sceneId === 48 && tile.piece === 'a') {
         this.waystone(tile.x - 1.02, tile.z + .33);
@@ -752,6 +756,45 @@ export class LevelArt {
     return { opening, door, light };
   }
 
+  private buildCastleDoor(opening: Point): void {
+    this.buildGateFrame(opening, true);
+    const frame = new THREE.Group();
+    frame.position.set(opening.x, 0, opening.z);
+    frame.rotation.y = -Math.sign(opening.x) * Math.PI / 2;
+    const hinge = new THREE.Group();
+    hinge.position.set(-.74, 0, .12);
+    frame.add(hinge);
+    const planks = [0x5e4337, 0x745143, 0x684a3d].map((color) => new THREE.MeshLambertMaterial({ color }));
+    const binding = new THREE.MeshLambertMaterial({ color: 0x414851 });
+    const latch = new THREE.MeshLambertMaterial({ color: 0xc28d58 });
+    this.resources.push(...planks, binding, latch);
+    const panel = (material: THREE.Material, x: number, y: number, z: number, width: number, height: number, depth: number) => {
+      const mesh = new THREE.Mesh(box, material);
+      mesh.position.set(x, y, z);
+      mesh.scale.set(width, height, depth);
+      hinge.add(mesh);
+    };
+    for (let i = 0; i < 6; i++) panel(planks[i % planks.length], .13 + i * .245, 1.15, 0, .245, 2.19, .13);
+    for (const y of [.43, 1.81]) {
+      panel(binding, .745, y, .072, 1.46, .12, .047);
+      for (let i = 0; i < 4; i++) panel(latch, .20 + i * .35, y, .104, .052, .052, .022);
+    }
+    panel(binding, 1.23, 1.05, .086, .19, .23, .048);
+    panel(latch, 1.27, 1.05, .132, .15, .075, .046);
+    this.object.add(frame);
+    this.castleDoors.push({ opening, hinge });
+  }
+
+  get castlePassage(): Point | undefined {
+    const left = this.castleDoors.find(({ opening }) => opening.x < 0);
+    return left ? { x: left.opening.x - .4, z: left.opening.z } : undefined;
+  }
+
+  openCastleDoor(amount: number): void {
+    const left = this.castleDoors.find(({ opening }) => opening.x < 0);
+    if (left) left.hinge.rotation.y = amount * 1.39;
+  }
+
   get cellExit(): Point | undefined { return this.cellGate?.opening; }
 
   openCellGate(amount: number): void {
@@ -766,7 +809,10 @@ export class LevelArt {
 
   blocksGate(point: Point): boolean {
     const gate = this.cellGate ?? this.counterweight?.gate;
-    return Boolean(gate && gate.door.rotation.y < 1 && Math.abs(point.x - gate.opening.x) < .96 && point.z < gate.opening.z + .56);
+    if (gate && gate.door.rotation.y < 1 && Math.abs(point.x - gate.opening.x) < .96 && point.z < gate.opening.z + .56) return true;
+    return this.castleDoors.some(({ opening, hinge }) =>
+      hinge.rotation.y < 1 && Math.abs(point.z - opening.z) < .97
+      && point.x * Math.sign(opening.x) > Math.abs(opening.x) - .44);
   }
 
   private buildCounterweight({ weight, plate, gate }: CounterweightPuzzle): void {

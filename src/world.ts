@@ -59,13 +59,14 @@ interface KeyPickup {
   latchHeard?: boolean;
 }
 
-interface TableAction {
-  kind: 'lever' | 'journal';
+interface PropAction {
+  kind: 'lever' | 'journal' | 'door';
   point: Point;
   range: number;
   resolve: (completed: boolean) => void;
   started?: number;
   sounded?: boolean;
+  crossing?: boolean;
 }
 
 interface MapPickup {
@@ -140,7 +141,7 @@ export class World {
   private nextFootstep = 0;
   private nextAmbientCheck = 0;
   private pickup?: KeyPickup;
-  private tableAction?: TableAction;
+  private propAction?: PropAction;
   private mapPickup?: MapPickup;
   private practiceCast?: PracticeCast;
   private arrival?: ImralArrival;
@@ -159,7 +160,7 @@ export class World {
     return this.counterweightPhase === 'lifting' || this.counterweightPhase === 'lowering' || this.counterweightPhase === 'seated';
   }
   private get performing(): boolean {
-    return Boolean(this.pickup || this.tableAction || this.mapPickup || this.practiceCast || this.counterweightMoving
+    return Boolean(this.pickup || this.propAction || this.mapPickup || this.practiceCast || this.counterweightMoving
       || this.guildFarewell !== undefined);
   }
   get hasCellKey(): boolean { return this.stageId === 2 && this.keyInHand; }
@@ -199,7 +200,7 @@ export class World {
   async enter(sceneId: number, stage: SceneStage, keepPosition: boolean): Promise<void> {
     const change = ++this.change;
     this.finishPickup(false);
-    this.finishTableAction(false);
+    this.finishPropAction(false);
     this.finishMapPickup(false);
     this.finishCast(false);
     const continueInPlace = keepPosition && this.stage?.level === stage.level;
@@ -308,7 +309,7 @@ export class World {
     this.shown = visible;
     if (!visible) {
       this.finishPickup(true);
-      this.finishTableAction(true);
+      this.finishPropAction(true);
       this.finishMapPickup(true);
       this.finishCast(true);
       this.clearInput();
@@ -455,7 +456,7 @@ export class World {
       return;
     }
     this.stopWalking();
-    if (encounter.kind === 'choice' && [2, 11, 12, 21].includes(this.stageId)) {
+    if (encounter.kind === 'choice') {
       this.events.choice(encounter.choice);
       return;
     }
@@ -483,8 +484,7 @@ export class World {
       }
       this.interacted = true;
     }
-    if (encounter.kind === 'choice') this.events.choice(encounter.choice);
-    else this.events.sound('interact');
+    this.events.sound('interact');
     this.publish();
   }
 
@@ -706,54 +706,73 @@ export class World {
   }
 
   pullLever(): Promise<boolean> {
-    return this.startTableAction('lever', 11);
+    return this.startPropAction('lever', 11, 1.05);
   }
 
   readJournal(): Promise<boolean> {
-    return this.startTableAction('journal', 12);
+    return this.startPropAction('journal', 12, .45);
   }
 
-  private startTableAction(kind: TableAction['kind'], scene: number): Promise<boolean> {
+  pushCastleDoor(): Promise<boolean> {
+    return this.startPropAction('door', 10, .45);
+  }
+
+  private startPropAction(kind: PropAction['kind'], scene: number, range: number): Promise<boolean> {
     const point = this.encounterPoint();
     if (this.stageId !== scene || !point || this.performing || !this.shown || this.paused) return Promise.resolve(false);
     this.clearInput();
-    const range = kind === 'journal' ? .45 : 1.05;
     if (!this.walkToMarker(point, range)) return Promise.resolve(false);
-    return new Promise((resolve) => { this.tableAction = { kind, point, range, resolve }; });
+    return new Promise((resolve) => { this.propAction = { kind, point, range, resolve }; });
   }
 
-  private finishTableAction(completed: boolean): void {
-    const action = this.tableAction;
-    this.tableAction = undefined;
+  private finishPropAction(completed: boolean): void {
+    const action = this.propAction;
+    this.propAction = undefined;
+    if (!completed && action?.started !== undefined) {
+      this.interacted = false;
+      if (action.kind === 'door') this.art?.openCastleDoor(0);
+    }
     action?.resolve(completed);
   }
 
-  private updateTableAction(): void {
-    const action = this.tableAction;
+  private updatePropAction(): void {
+    const action = this.propAction;
     if (!action || !this.art) return;
     if (action.started === undefined) {
       const player = this.player.object;
       if (distance(player.position, action.point) > action.range) {
-        if (!this.route.length) this.finishTableAction(false);
+        if (!this.route.length) this.finishPropAction(false);
         return;
       }
       this.stopWalking();
       this.interacted = true;
-      player.rotation.y = Math.atan2(action.point.x - player.position.x, action.point.z - player.position.z);
+      const facing = action.kind === 'door' ? this.art.castlePassage ?? action.point : action.point;
+      player.rotation.y = Math.atan2(facing.x - player.position.x, facing.z - player.position.z);
       this.player.animate('interact', true);
       action.started = this.time;
     }
     const elapsed = this.time - action.started;
     if (elapsed >= .31 && !action.sounded) {
-      this.events.sound(action.kind === 'lever' ? 'lever' : 'paper');
+      this.events.sound(action.kind === 'journal' ? 'paper' : action.kind);
       action.sounded = true;
     }
     if (action.kind === 'lever') {
       this.art.animateTrolley(THREE.MathUtils.smoothstep(elapsed, .24, .65), THREE.MathUtils.smoothstep(elapsed, .56, 1.53));
-      if (elapsed > 1.74) this.finishTableAction(true);
-    } else {
+      if (elapsed > 1.74) this.finishPropAction(true);
+    } else if (action.kind === 'journal') {
       this.art.openJournal(THREE.MathUtils.smoothstep(elapsed, .30, .95));
-      if (elapsed > 1.41) this.finishTableAction(true);
+      if (elapsed > 1.41) this.finishPropAction(true);
+    } else {
+      this.art.openCastleDoor(THREE.MathUtils.smoothstep(elapsed, .32, .99));
+      const passage = this.art.castlePassage;
+      if (!passage) this.finishPropAction(false);
+      else if (action.crossing) {
+        if (distance(this.player.object.position, passage) <= thresholdRange) this.finishPropAction(true);
+        else if (!this.route.length) this.finishPropAction(false);
+      } else if (elapsed >= 1.08) {
+        action.crossing = true;
+        if (!this.walkToMarker(passage, thresholdRange + .12)) this.finishPropAction(false);
+      }
     }
   }
 
@@ -965,10 +984,10 @@ export class World {
     if (!this.level) return;
     const p = this.player.object.position;
     const close = this.pickup?.phase === 'take' || this.pickup?.phase === 'unlock'
-      || this.tableAction?.started !== undefined || this.mapPickup?.started !== undefined;
+      || (this.propAction?.started !== undefined && !this.propAction.crossing) || this.mapPickup?.started !== undefined;
     this.closeup = THREE.MathUtils.lerp(this.closeup, close && !this.reduced.matches ? 1 : 0, fraction);
     const targetHeight = this.camera.aspect > 1.7 ? .72 : .95;
-    const focus = this.tableAction?.point ?? this.mapPickup?.point
+    const focus = this.propAction?.point ?? this.mapPickup?.point
       ?? (this.pickup?.phase === 'unlock' ? this.art?.cellExit : undefined) ?? this.level.focus;
     this.nextTarget.set(p.x * .62 + focus.x * .27, targetHeight, p.z * .62 + focus.z * .27);
     this.target.lerp(this.nextTarget, fraction);
@@ -1009,7 +1028,7 @@ export class World {
       return;
     }
     if (this.time < this.wakingUntil || (this.pickup && this.pickup.phase !== 'approach')
-      || this.tableAction?.started !== undefined || this.mapPickup?.started !== undefined || this.practiceCast
+      || (this.propAction?.started !== undefined && !this.propAction.crossing) || this.mapPickup?.started !== undefined || this.practiceCast
       || this.counterweightMoving || this.guildFarewell !== undefined) return;
     const x = Number(this.keys.has('KeyD') || this.keys.has('ArrowRight')) - Number(this.keys.has('KeyA') || this.keys.has('ArrowLeft'));
     const z = Number(this.keys.has('KeyS') || this.keys.has('ArrowDown')) - Number(this.keys.has('KeyW') || this.keys.has('ArrowUp'));
@@ -1093,7 +1112,7 @@ export class World {
       this.updateDuel(step);
       this.player.update(step);
       this.updatePickup();
-      this.updateTableAction();
+      this.updatePropAction();
       this.updateMapPickup();
       this.updateCast();
       this.updateCounterweight();
@@ -1122,7 +1141,7 @@ export class World {
   dispose(): void {
     this.change++;
     this.finishPickup(false);
-    this.finishTableAction(false);
+    this.finishPropAction(false);
     this.finishMapPickup(false);
     this.finishCast(false);
     this.resize.disconnect();

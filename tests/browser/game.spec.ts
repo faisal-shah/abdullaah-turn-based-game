@@ -154,6 +154,14 @@ for (const [side, arrival, tool, destination] of [
   });
 }
 
+test('pushes open the castle door and walks through before the next scene', async ({ page }) => {
+  await open(page, '?scene=10');
+  await page.getByRole('button', { name: 'Choose the left door', exact: true }).click();
+  await expect(page.getByText('Pushing open the door…', { exact: true })).toBeVisible();
+  await expect(page.locator('#scene-index')).toHaveText('Scene 10');
+  await expect(page.getByRole('heading', { name: 'The left door', exact: true })).toBeVisible();
+});
+
 test('takes the map from the corpse room with the interact key', async ({ page }) => {
   await open(page, '?scene=21');
   await page.keyboard.press('KeyE');
