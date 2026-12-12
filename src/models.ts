@@ -87,6 +87,7 @@ export class Actor {
   private readonly shadow: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial>;
   private readonly hand?: THREE.Object3D;
   private readonly additions: Array<{ dispose: () => void }> = [];
+  private readonly spiritMaterials: THREE.MeshStandardMaterial[] = [];
   private readonly actions = new Map<AnimationName, THREE.AnimationAction>();
   private current?: THREE.AnimationAction;
   private transient = false;
@@ -201,13 +202,22 @@ export class Actor {
         material.opacity = .59;
         material.depthWrite = false;
         material.emissive.setHex(0x173b34);
+        this.spiritMaterials.push(material);
       }
       this.additions.push(material);
       part.material = material;
     });
     if (kind === 'warden') this.object.scale.setScalar(1.48);
-    if (kind === 'ghost') this.figure.position.y += .16;
+    if (kind === 'ghost') {
+      this.figure.position.y += .16;
+      this.shadow.visible = false;
+    }
     if (kind === 'demon') this.object.scale.setScalar(1.33);
+  }
+
+  fadeSpirit(opacity: number): void {
+    for (const material of this.spiritMaterials) material.opacity = .59 * opacity;
+    this.object.visible = opacity > 0;
   }
 
   setHeightScale(scale: number): void { this.object.scale.multiplyScalar(scale); }

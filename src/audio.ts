@@ -1,4 +1,8 @@
-export type Sound = 'choice' | 'interact' | 'keys' | 'door' | 'lever' | 'paper' | 'fire' | 'ripples' | 'spell-release' | 'school-alarm' | 'strike' | 'parry' | 'hit' | 'finish' | 'dodge' | 'windup' | 'cleave' | 'stone-step' | 'earth-step';
+export type Sound =
+  | 'choice' | 'interact' | 'keys' | 'door' | 'lever' | 'paper'
+  | 'fire' | 'ripples' | 'spell-release' | 'school-alarm' | 'guild-echo'
+  | 'strike' | 'parry' | 'hit' | 'finish' | 'dodge' | 'windup' | 'cleave'
+  | 'stone-step' | 'earth-step';
 type Sweep = [from: number, to: number, volume: number, waveform: OscillatorType];
 type Noise = [frequency: number, volume: number, bandwidth?: number];
 interface Effect { duration: number; sweep?: Sweep; noise?: Noise }
@@ -14,6 +18,7 @@ const effects: Record<Sound, Effect> = {
   ripples: { duration: .48, sweep: [139, 594, .080, 'sine'], noise: [330, .14, 1.7] },
   'spell-release': { duration: .22, sweep: [490, 208, .056, 'sine'], noise: [780, .069, 1.15] },
   'school-alarm': { duration: .78, sweep: [508, 475, .065, 'triangle'], noise: [1760, .052, .8] },
+  'guild-echo': { duration: .88, sweep: [318, 165, .071, 'sine'], noise: [1120, .082, .65] },
   strike: { duration: .15, sweep: [156, 69, .055, 'triangle'], noise: [1530, .13, .8] },
   parry: { duration: .23, sweep: [840, 650, .10, 'triangle'], noise: [2130, .16, 2.4] },
   hit: { duration: .23, sweep: [85, 38, .097, 'sine'], noise: [317, .21, .88] },

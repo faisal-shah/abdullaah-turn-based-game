@@ -190,6 +190,17 @@ test('greets the villager to finish the homecoming', async ({ page }) => {
   await expect(page.locator('#scene-index')).toHaveText('The End · Scene 37');
 });
 
+test('hears the Guild and waits for its envoy to disappear before the ending', async ({ page }) => {
+  await open(page, '?scene=31');
+  const actions = page.locator('#actions');
+  await actions.getByRole('button', { name: 'Walk to the marker', exact: true }).click();
+  await actions.getByRole('button', { name: 'Hear the Guild', exact: true }).click();
+  await expect(page.getByText('The envoy scatters into the wind…', { exact: true })).toBeVisible();
+  await expect(page.locator('#scene-index')).toHaveText('Scene 31');
+  await expect(page.getByText('The Guild gives you another chance.', { exact: true })).toBeVisible();
+  await expect(page.locator('#scene-index')).toHaveText('The End · Scene 31');
+});
+
 test('clicks to walk and plays footsteps with sound effects enabled', async ({ page }) => {
   await page.addInitScript(() => {
     const createOscillator = AudioContext.prototype.createOscillator;

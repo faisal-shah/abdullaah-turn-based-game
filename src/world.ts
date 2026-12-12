@@ -8,7 +8,7 @@ import type { AnimationName } from './animation-names';
 import type { Sound } from './audio';
 
 export type WorldStatus =
-  | { mode: 'quiet' | 'away' | 'near' | 'interacted'; label: string }
+  | { mode: 'quiet' | 'away' | 'near' | 'interacted' | 'event'; label: string }
   | { mode: 'exits'; label: string; exits: readonly WorldExit[]; nearest?: WorldExit; lockedChoice?: number; mechanism?: string; inspection?: string; busy: boolean }
   | { mode: 'duel' | 'won' | 'lost'; label: string; duel: Duel; danger: boolean; parryCue: boolean; cleaveCue: boolean };
 
@@ -116,6 +116,7 @@ export class World {
   private opponent?: Actor;
   private companion?: Actor;
   private guardApproach?: GuardApproach;
+  private guildFarewell?: number;
   private duel?: Duel;
   private interacted = false;
   private stageId = 0;
@@ -150,7 +151,8 @@ export class World {
     return this.counterweightPhase === 'lifting' || this.counterweightPhase === 'lowering' || this.counterweightPhase === 'seated';
   }
   private get performing(): boolean {
-    return Boolean(this.pickup || this.lever || this.mapPickup || this.practiceCast || this.counterweightMoving);
+    return Boolean(this.pickup || this.lever || this.mapPickup || this.practiceCast || this.counterweightMoving
+      || this.guildFarewell !== undefined);
   }
   get hasCellKey(): boolean { return this.stageId === 2 && this.keyInHand; }
 
@@ -198,6 +200,7 @@ export class World {
     this.interacted = false;
     this.arrival = undefined;
     this.guardApproach = undefined;
+    this.guildFarewell = undefined;
     this.keyInHand = false;
     this.gateUnlocked = this.leftCell = false;
     this.passedThroughExit = false;
@@ -250,7 +253,7 @@ export class World {
       this.arrival = { gate: arrivalGate, started: this.time, footstep: this.time + .69 };
     }
     if (stage.character === 'skeleton' && [12, 21, 25].includes(sceneId)) opponent.poseFallen();
-    if (sceneId === 40) opponent.style('ghost');
+    if (sceneId === 31 || sceneId === 40) opponent.style('ghost');
     if (sceneId === 36) opponent.style('demon');
     if (sceneId === 42 || sceneId === 46) opponent.style('warden');
     if (sceneId === 42) opponent.poseFallen();
@@ -463,6 +466,13 @@ export class World {
       const player = this.player.object;
       player.rotation.y = Math.atan2(point.x - player.position.x, point.z - player.position.z);
       this.player.animate('interact', true);
+      if (this.stageId === 31 && this.opponent) {
+        this.guildFarewell = this.time;
+        this.art?.spell('souls', point, this.time, 1.65);
+        this.events.sound('guild-echo');
+        this.publish();
+        return;
+      }
       this.interacted = true;
     }
     if (encounter.kind === 'choice') this.events.choice(encounter.choice);
@@ -824,6 +834,21 @@ export class World {
     }
   }
 
+  private updateGuildFarewell(): void {
+    if (this.guildFarewell === undefined || !this.opponent || !this.level) return;
+    const elapsed = this.time - this.guildFarewell;
+    const fade = THREE.MathUtils.smoothstep(elapsed, .37, 1.65);
+    if (!this.reduced.matches) {
+      const { x, z } = this.level.focus;
+      this.opponent.object.position.set(x + .63 * fade, .44 * fade, z - .18 * fade);
+    }
+    this.opponent.fadeSpirit(1 - fade);
+    if (fade >= 1) {
+      this.interacted = true;
+      this.guildFarewell = undefined;
+    }
+  }
+
   duelAction(action: DuelAction): void {
     if (!this.duel || !this.opponent || this.paused || !this.shown) return;
     const previous = this.duel;
@@ -862,6 +887,8 @@ export class World {
       };
       if (danger && !this.lastWarning) this.events.sound(cleaveCue ? 'cleave' : 'windup');
       this.lastWarning = danger;
+    } else if (this.guildFarewell !== undefined) {
+      status = { mode: 'event', label: 'The envoy scatters into the wind…' };
     } else if (this.hasCellKey && this.art?.cellExit) {
       status = {
         mode: this.encounterDistance() <= (this.gateUnlocked ? exitRange : gateRange) ? 'near' : 'away',
@@ -954,7 +981,8 @@ export class World {
       return;
     }
     if (this.time < this.wakingUntil || (this.pickup && this.pickup.phase !== 'approach')
-      || this.lever?.started !== undefined || this.mapPickup?.started !== undefined || this.practiceCast || this.counterweightMoving) return;
+      || this.lever?.started !== undefined || this.mapPickup?.started !== undefined || this.practiceCast
+      || this.counterweightMoving || this.guildFarewell !== undefined) return;
     const x = Number(this.keys.has('KeyD') || this.keys.has('ArrowRight')) - Number(this.keys.has('KeyA') || this.keys.has('ArrowLeft'));
     const z = Number(this.keys.has('KeyS') || this.keys.has('ArrowDown')) - Number(this.keys.has('KeyW') || this.keys.has('ArrowUp'));
     const player = this.player.object;
@@ -1032,6 +1060,7 @@ export class World {
       this.time += step;
       this.updateArrival();
       this.updateGuardApproach(step);
+      this.updateGuildFarewell();
       this.updatePlayer(step);
       this.updateDuel(step);
       this.player.update(step);
@@ -1051,7 +1080,7 @@ export class World {
     }
     const active = Boolean(this.duel && !isFinished(this.duel));
     const danger = this.duel && isTelegraphing(this.duel, this.time) ? incomingAttack(this.duel) : undefined;
-    const marker = !this.leftCell && Boolean(this.hasCellKey || this.counterweightTarget()
+    const marker = !this.leftCell && this.guildFarewell === undefined && Boolean(this.hasCellKey || this.counterweightTarget()
       || (this.stage?.encounter && this.stage.encounter.kind !== 'spell' && !this.interacted && (!this.duel || active)));
     this.art.setFocus(this.encounterPoint() ?? this.level.focus);
     this.art.setDestination(this.approach ? undefined : this.route.at(-1));

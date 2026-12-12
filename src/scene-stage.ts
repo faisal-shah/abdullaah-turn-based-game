@@ -99,7 +99,11 @@ export const stages: Record<number, SceneStage> = {
   28: { level: 'cell', character: 'mage', fatal: true },
   29: { level: 'temple', character: 'guard', encounter: duel('Face the temple challenger', true, ['cut', 'cut', 'cleave']) },
   30: { level: 'temple', character: 'mage', fatal: true },
-  31: { level: 'guild-tower', character: 'mage' },
+  31: {
+    level: 'guild-tower', character: 'mage', effect: 'souls',
+    encounter: mage('Hear the Guild', 'The Guild gives you another chance.'),
+    endingAfterInteraction: true,
+  },
   32: { level: 'castle', character: 'guard', fatal: true },
   33: { level: 'school', character: 'mage' },
   34: { level: 'school', fatal: true },

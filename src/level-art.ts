@@ -832,6 +832,14 @@ export class LevelArt {
       this.resources.splice(this.resources.indexOf(ring.material), 1);
     }
     this.spells.length = 0;
+    if (this.embers) {
+      this.embers.removeFromParent();
+      for (const resource of [this.embers.geometry, this.embers.material]) {
+        this.resources.splice(this.resources.indexOf(resource), 1);
+        resource.dispose();
+      }
+      this.embers = undefined;
+    }
     this.kind = kind;
     this.castAt = now ?? -Infinity;
     this.castUntil = now !== undefined && duration !== undefined ? now + duration : Infinity;
@@ -926,11 +934,14 @@ export class LevelArt {
       ring.material.opacity = (1 - phase) * .62 * spellFade;
     });
     if (this.embers) {
+      this.embers.visible = spellFade > 0;
+      this.embers.material.opacity = .64 * spellFade;
       const positions = this.embers.geometry.getAttribute('position');
       for (let i = 0; i < positions.count; i++) {
         const phase = (i / positions.count + (reducedMotion ? .14 : time * (.64 + i % 4 * .12))) % 1;
         const spread = .13 + phase * .49;
-        positions.setXYZ(i, Math.sin(i * 7.3 + phase) * spread, phase * (this.kind === 'souls' ? 2.6 : 1.7), Math.cos(i * 3.7 + phase) * spread);
+        const wind = !reducedMotion && this.kind === 'souls' && Number.isFinite(this.castUntil) ? phase * 1.35 : 0;
+        positions.setXYZ(i, wind + Math.sin(i * 7.3 + phase) * spread, phase * (this.kind === 'souls' ? 2.6 : 1.7), Math.cos(i * 3.7 + phase) * spread);
       }
       positions.needsUpdate = true;
     }

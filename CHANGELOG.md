@@ -31,6 +31,8 @@
   a path to the traveler, and the map available to inspect at either route.
 - Added a decorated village arch, drifting chimney smoke, and a greeting
   that plays before the homecoming ending.
+- Made the Guild's tower ending playable, with an emerald envoy who dissolves
+  into the wind after you hear the Guild's verdict.
 - Added deeper mountain scenery, layered skies and a wider outdoor camera.
 - Added clickable world markers and removed overlapping equipment from
   character models.
