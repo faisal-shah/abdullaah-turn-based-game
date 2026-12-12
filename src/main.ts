@@ -1,5 +1,5 @@
 import './styles.css';
-import { choose, followLoop, getScene, loadProgress, memoryNotes, restart, retry, saveProgress, sceneOf, startProgress, totalEndings, type Progress } from './story';
+import { choose, discoverEnding, followLoop, getScene, loadProgress, memoryNotes, restart, retry, saveProgress, sceneOf, startProgress, totalEndings, type Progress } from './story';
 import { adventureChoices, requiresDuel, stages } from './scene-stage';
 import { loadLevel } from './levels';
 import { GameAudio } from './audio';
@@ -32,6 +32,7 @@ const actions = element('actions');
 const stageState = element('stage-state');
 const settings = element<HTMLDialogElement>('settings');
 const journal = element<HTMLDialogElement>('journal');
+const journalCount = element('journal-count');
 const view = element<HTMLButtonElement>('view-toggle');
 const settingsView = element<HTMLButtonElement>('settings-view');
 const soundToggle = element<HTMLButtonElement>('sound-toggle');
@@ -63,6 +64,7 @@ let worldAvailable = true;
 let worldStatus: WorldStatus = { mode: 'quiet', label: '' };
 let actionMode = '';
 let duelWon = false;
+let resumedEnding = false;
 let stagedChoice = '';
 let traveling = false;
 let storyExpanded = false;
@@ -136,8 +138,18 @@ function endingVisible(): boolean {
 }
 
 function updateSceneIndex(): void {
-  const { id } = sceneOf(progress);
-  sceneIndex.textContent = endingVisible() ? `The End · Scene ${id}` : `Scene ${String(id).padStart(2, '0')}`;
+  const { id, title: storyTitle } = sceneOf(progress);
+  const ending = endingVisible();
+  sceneIndex.textContent = ending ? `The End · Scene ${id}` : `Scene ${String(id).padStart(2, '0')}`;
+  title.textContent = !reading() && !ending ? stages[id].adventureTitle ?? storyTitle : storyTitle;
+  if (ending) {
+    const discovered = discoverEnding(progress);
+    if (discovered !== progress) {
+      progress = discovered;
+      updateSave();
+    }
+  }
+  journalCount.textContent = String(progress.endings.length);
 }
 
 function choiceLocked(index: number): boolean {
@@ -178,7 +190,7 @@ function select(index: number): void {
     if (exit) world?.interact(exit);
     return;
   }
-  const next = choose(progress, index);
+  const next = choose(progress, index, { deferEnding: true });
   if (next === progress) return;
   if (scene.id === 9 && world && !reading()) {
     const word = scene.choices[index].target === 19 ? 'fire' : 'ripples';
@@ -214,7 +226,7 @@ function chooseInWorld(index: number): void {
   if (worldStatus.mode === 'exits') {
     if (reading() || choiceLocked(index) || stagedChoice || paused() || traveling) return;
     audio.play('choice');
-    go(choose(progress, index));
+    go(choose(progress, index, { deferEnding: true }));
     return;
   }
   if (id === 2 && world?.hasCellKey) {
@@ -239,7 +251,7 @@ function renderChoices(): void {
     return button;
   });
   choices.replaceChildren(...buttons);
-  if (blocked()) {
+  if (scene.choices.length && blocked()) {
     const note = document.createElement('p');
     note.className = 'choice-hint';
     note.textContent = 'Win the duel in the 3D world to continue.';
@@ -378,19 +390,19 @@ function showWorldMarker(position?: MarkerPosition): void {
 function enterWorld(): void {
   if (!world || reading()) return;
   const id = sceneOf(progress).id;
-  const begun = progress;
+  const path = progress.path;
   const keepPosition = continueInPlace;
   continueInPlace = false;
   window.__ready = false;
-  void world.enter(id, stages[id], keepPosition).then(() => {
+  void world.enter(id, stages[id], keepPosition, resumedEnding).then(() => {
     const reveal = () => {
-      if (begun !== progress) return;
+      if (path !== progress.path) return;
       finishTravel();
       window.__ready = true;
     };
     if (traveling) requestAnimationFrame(reveal);
     else reveal();
-  }).catch(() => { if (begun === progress) worldFailed(); });
+  }).catch(() => { if (path === progress.path) worldFailed(); });
 }
 
 function renderProse(): void {
@@ -456,7 +468,8 @@ let displayedStage = 0;
 function renderScene(focus: boolean): void {
   const scene = sceneOf(progress);
   const stage = stages[scene.id];
-  duelWon = false;
+  resumedEnding = !focus && !preview && progress.endings.includes(scene.id);
+  duelWon = resumedEnding && stage.encounter?.kind === 'duel';
   showChoiceMenu(false);
   setStagedChoice('');
   worldStatus = { mode: 'quiet', label: '' };
@@ -464,9 +477,7 @@ function renderScene(focus: boolean): void {
   displayedStage = 0;
   world?.clearInput();
   game.classList.toggle('fatal', Boolean(stage.fatal));
-  title.textContent = scene.title;
   element('location').textContent = stage.location ?? loadLevel(stage.level).name;
-  element('journal-count').textContent = String(progress.endings.length);
   applyView();
   scroll.scrollTop = 0;
   if (focus && !traveling) title.focus({ preventScroll: true });

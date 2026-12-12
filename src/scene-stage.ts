@@ -4,7 +4,7 @@ import type { EnemyAttack } from './combat';
 export type Character = 'player' | 'mage' | 'guard' | 'hooded' | 'skeleton';
 type Encounter =
   | { kind: 'interact'; label: string; result: string; point?: Point; approachLabel?: string }
-  | { kind: 'duel'; label: string; required: boolean; attacks?: readonly EnemyAttack[] }
+  | { kind: 'duel'; label: string; required: boolean; attacks?: readonly EnemyAttack[]; health?: number; warded?: boolean }
   | { kind: 'spell'; label: string }
   | { kind: 'choice'; label: string; choice: number; point?: Point };
 
@@ -25,6 +25,7 @@ export interface CounterweightPuzzle {
 export interface SceneStage {
   level: LevelId;
   location?: string;
+  adventureTitle?: string;
   character?: Character;
   encounter?: Encounter;
   exits?: readonly WorldExit[];
@@ -127,7 +128,10 @@ export const stages: Record<number, SceneStage> = {
   39: { level: 'banquet', character: 'guard', fatal: true },
   40: { level: 'battlefield', location: 'The tombs of Alden', character: 'skeleton', effect: 'souls', fatal: true },
   41: { level: 'battlefield', character: 'hooded', fatal: true },
-  42: { level: 'keep', character: 'guard', effect: 'souls' },
+  42: {
+    level: 'keep', adventureTitle: 'The Warden’s chamber', character: 'guard', effect: 'souls',
+    encounter: { kind: 'duel', label: 'Face the Warden', required: true, attacks: ['cut', 'cleave'], health: 6, warded: true },
+  },
   43: { level: 'keep', character: 'skeleton', effect: 'summon', fatal: true },
   44: { level: 'enemy-castle', character: 'guard', encounter: duel('Duel the general', true, ['cut', 'cleave', 'cut']) },
   45: { level: 'enemy-castle', character: 'guard', fatal: true },

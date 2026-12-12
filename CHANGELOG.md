@@ -45,6 +45,8 @@
   out of the camp toward the Black Keep.
 - Shrunk the chapter panel during exploration and spaced it away from the
   interaction prompts so more of the scene stays visible.
+- Made the Warden a playable boss. His ward only opens after a timed defense,
+  and the ending appears after he falls.
 - Added deeper mountain scenery, layered skies and a wider outdoor camera.
 - Added clickable world markers and removed overlapping equipment from
   character models.

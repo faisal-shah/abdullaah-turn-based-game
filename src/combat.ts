@@ -14,6 +14,7 @@ export interface Duel {
   lastStrike: number;
   combo: number;
   heavy: boolean;
+  warded: boolean;
   feedback: DuelFeedback;
 }
 
@@ -22,11 +23,11 @@ export const parryDuration = .25;
 export const strikeRange = 2.1;
 const cleaveRange = 2.5;
 
-export function beginDuel(now: number, enemyHealth = 5, pattern: readonly EnemyAttack[] = ['cut']): Duel {
+export function beginDuel(now: number, enemyHealth = 5, pattern: readonly EnemyAttack[] = ['cut'], warded = false): Duel {
   return {
     health: 3, enemyHealth, nextAttack: now + 1.75, attackPattern: pattern, attackIndex: 0, parryUntil: 0,
     dodgeUntil: 0, actionAt: now, lastStrike: -Infinity, combo: 0,
-    heavy: false, feedback: 'ready',
+    heavy: false, warded, feedback: 'ready',
   };
 }
 
@@ -48,7 +49,7 @@ export function act(duel: Duel, action: DuelAction, now: number, distance: numbe
   if (action === 'parry') return { ...duel, parryUntil: now + parryDuration, actionAt: now + .27, feedback: 'parry' };
   if (action === 'dodge') return { ...duel, dodgeUntil: now + .36, actionAt: now + .38, feedback: 'dodge' };
   if (distance > strikeRange + (duel.heavy ? .35 : 0)) return { ...duel, actionAt: now + .29, feedback: 'miss' };
-  if (incomingAttack(duel) === 'cleave' && isTelegraphing(duel, now) && !duel.heavy) {
+  if (!duel.heavy && (duel.warded || incomingAttack(duel) === 'cleave' && isTelegraphing(duel, now))) {
     return { ...duel, actionAt: now + .23, feedback: 'guarded' };
   }
   const combo = now - duel.lastStrike < .88 ? duel.combo % 3 + 1 : 1;

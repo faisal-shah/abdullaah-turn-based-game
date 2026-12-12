@@ -217,7 +217,7 @@ test('talks to No-name and follows the lantern trail to the keep', async ({ page
   await expect(takeTrail).toBeVisible();
   await expect(page.locator('#scene-index')).toHaveText('Scene 48');
   await takeTrail.click();
-  await expect(page.getByRole('heading', { name: 'The Warden falls', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'The Warden’s chamber', exact: true })).toBeVisible();
 });
 
 test('greets the villager to finish the homecoming', async ({ page }) => {
@@ -307,6 +307,43 @@ test('dodges the Warlord’s heavy swing and hits back', async ({ page }) => {
     await expect(page.getByText('Duel won.')).toBeVisible({ timeout: 550 });
   }).toPass({ timeout: 10_000, intervals: [100] });
   await expect(page.locator('#scene-index')).toHaveText('The End · Scene 46');
+  await expect(page.getByRole('button', { name: 'Start a new journey' })).toBeVisible();
+});
+
+test('breaks the Warden’s ward and saves the ending after he falls', async ({ page }) => {
+  await page.addInitScript(() => {
+    const key = 'abdullaah-turn-based-game.save';
+    if (!localStorage.getItem(key)) {
+      localStorage.setItem(key, JSON.stringify({ version: 1, path: [1, 3, 7, 16, 29, 42], memories: [29], loops: 0, endings: [] }));
+    }
+  });
+  await open(page);
+  await expect(page.getByRole('heading', { name: 'The Warden’s chamber', exact: true })).toBeVisible();
+  await expect(page.locator('#journal-count')).toHaveText('0');
+  const actions = page.locator('#actions');
+  const walk = actions.getByRole('button', { name: 'Walk to the marker', exact: true });
+  if (await walk.isVisible()) await walk.click();
+  await actions.getByRole('button', { name: 'Face the Warden', exact: true }).click();
+
+  const keyOnCue = (text: string, code: string) => page.waitForFunction(([text, code]) => {
+    if (document.getElementById('objective')?.textContent !== text) return false;
+    document.dispatchEvent(new KeyboardEvent('keydown', { code, key: code.slice(-1).toLowerCase() }));
+    return true;
+  }, [text, code], { timeout: 15_000 });
+  await keyOnCue('Parry now!', 'KeyK');
+  await keyOnCue('Parried. Strike now for a heavy hit.', 'KeyJ');
+  await expect(page.getByText('Opponent: 3', { exact: true })).toBeVisible();
+  await keyOnCue('Dodge now!', 'KeyL');
+  await keyOnCue('The swing missed. Counter now.', 'KeyJ');
+  await expect(page.getByText('The Warden falls…', { exact: true })).toBeVisible();
+  await expect(page.locator('#scene-index')).toHaveText('Scene 42');
+  await expect(page.locator('#scene-index')).toHaveText('The End · Scene 42');
+  await expect(page.locator('#journal-count')).toHaveText('1');
+
+  await page.reload();
+  await page.waitForFunction(() => window.__ready);
+  await expect(page.getByRole('heading', { name: 'The Warden falls', exact: true })).toBeVisible();
+  await expect(page.locator('#interaction')).toBeHidden();
   await expect(page.getByRole('button', { name: 'Start a new journey' })).toBeVisible();
 });
 

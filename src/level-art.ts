@@ -91,6 +91,7 @@ export class LevelArt {
   private readonly magicBase: THREE.Vector3;
   private crateScorched = false;
   private readonly spellBolt?: SpellBolt;
+  private readonly ward?: { rings: THREE.Group; glow: THREE.MeshBasicMaterial };
   private kind?: 'fire' | 'ripples' | 'souls';
   private castAt = -Infinity;
   private castUntil = Infinity;
@@ -179,6 +180,21 @@ export class LevelArt {
       this.object.add(this.magicTarget);
     }
     if (stage.encounter?.kind === 'spell') this.spellBolt = this.buildSpellBolt();
+    if (stage.encounter?.kind === 'duel' && stage.encounter.warded) {
+      const rings = new THREE.Group();
+      const arc = new THREE.TorusGeometry(1.14, .023, 6, 36, Math.PI * .72);
+      const glow = new THREE.MeshBasicMaterial({ color: 0x8aead1, transparent: true, opacity: 0, depthWrite: false, blending: THREE.AdditiveBlending });
+      for (let i = 0; i < 3; i++) {
+        const ring = new THREE.Mesh(arc, glow);
+        ring.rotation.set(Math.PI / 2, 0, i * 2.094);
+        ring.position.y = i === 1 ? 1.05 : .68;
+        rings.add(ring);
+      }
+      rings.visible = false;
+      this.object.add(rings);
+      this.resources.push(arc, glow);
+      this.ward = { rings, glow };
+    }
     if (sceneId === 43) this.shape(cylinder, level.focus.x, .082, level.focus.z, .19, .028, .19, 0xa58954);
     if (stage.effect === 'summon') this.summoning(level.focus);
     if (stage.effect === 'ripples' || stage.effect === 'loop') this.spell('ripples', level.focus);
@@ -1043,6 +1059,17 @@ export class LevelArt {
   }
 
   setFocus(focus: Point): void { this.focus = focus; }
+
+  updateWard(point: Point, closed: boolean, time: number, delta: number, reducedMotion: boolean): void {
+    if (!this.ward) return;
+    const { rings, glow } = this.ward;
+    const opacity = closed ? .68 + (reducedMotion ? 0 : Math.sin(time * 4.1) * .12) : 0;
+    glow.opacity = reducedMotion ? opacity : THREE.MathUtils.lerp(glow.opacity, opacity, 1 - Math.exp(-delta * 9));
+    rings.visible = glow.opacity > .01;
+    rings.position.set(point.x, 0, point.z);
+    if (!reducedMotion) rings.rotation.y = time * .84;
+  }
+
   showNearbyExit(index: number, locked: number): void {
     this.exits.forEach((ring, i) => {
       ring.visible = i !== locked;

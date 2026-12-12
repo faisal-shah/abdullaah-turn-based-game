@@ -97,6 +97,19 @@ describe('duels', () => {
     expect(incomingAttack(opening)).toBe('cut');
     expect(act(opening, 'strike', 1.79, 2.23).enemyHealth).toBe(4);
   });
+
+  it('opens the ward after a parry or dodged heavy swing and closes it after a counter', () => {
+    const duel = beginDuel(0, 6, ['cut', 'cleave'], true);
+    const blocked = act(duel, 'strike', .3, 1.5);
+    expect(blocked.feedback).toBe('guarded');
+    expect(blocked.enemyHealth).toBe(6);
+    const parry = advanceDuel(act(blocked, 'parry', 1.62, 1.5), 1.75, 1.5);
+    const firstCounter = act(parry, 'strike', 1.8, 1.5);
+    expect(firstCounter.enemyHealth).toBe(3);
+    expect(act(firstCounter, 'strike', 2.2, 1.5).feedback).toBe('guarded');
+    const dodge = advanceDuel(act(firstCounter, 'dodge', 3.15, 1.8), 3.31, 1.8);
+    expect(act(dodge, 'strike', 3.32, 1.8).feedback).toBe('finish');
+  });
 });
 
 it('records a permitted license for every bundled asset', () => {

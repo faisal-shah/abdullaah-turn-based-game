@@ -26,16 +26,20 @@ export function startProgress(scene = 1): Progress {
   return { version: 1, path: [scene], endings: [], memories: memoryNotes[scene] ? [scene] : [], loops: 0 };
 }
 
-export function choose(progress: Progress, index: number): Progress {
+export function choose(progress: Progress, index: number, options?: { deferEnding: boolean }): Progress {
   const choice = sceneOf(progress).choices[index];
   if (!choice) return progress;
   const target = byId.get(choice.target)!;
-  const endings = target.ending && !progress.endings.includes(target.id)
-    ? [...progress.endings, target.id]
-    : progress.endings;
   const memories = memoryNotes[target.id] && !progress.memories.includes(target.id)
     ? [...progress.memories, target.id] : progress.memories;
-  return { ...progress, path: [...progress.path, target.id], endings, memories };
+  const next = { ...progress, path: [...progress.path, target.id], memories };
+  return options?.deferEnding ? next : discoverEnding(next);
+}
+
+export function discoverEnding(progress: Progress): Progress {
+  const scene = sceneOf(progress);
+  if (!scene.ending || progress.endings.includes(scene.id)) return progress;
+  return { ...progress, endings: [...progress.endings, scene.id] };
 }
 
 export function retry(progress: Progress): Progress {

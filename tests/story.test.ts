@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parseStory } from '../scripts/build-story';
-import { choose, followLoop, getScene, loadProgress, restart, retry, saveProgress, sceneOf, scenes, startProgress, totalEndings, type Progress } from '../src/story';
+import { choose, discoverEnding, followLoop, getScene, loadProgress, restart, retry, saveProgress, sceneOf, scenes, startProgress, totalEndings, type Progress } from '../src/story';
 
 const source = readFileSync(new URL('../notes/completed-story.md', import.meta.url), 'utf8');
 
@@ -34,7 +34,7 @@ describe('canonical story', () => {
   });
 
   it('retries, restarts and follows the authored loop while keeping ending discoveries', () => {
-    const ending = [0, 0, 1, 0, 1].reduce(choose, startProgress());
+    const ending = [0, 0, 1, 0, 1].reduce((progress, index) => choose(progress, index), startProgress());
     expect(sceneOf(ending).id).toBe(38);
     expect(sceneOf(retry(ending)).id).toBe(25);
     expect(choose(retry(ending), 1).endings).toEqual([38]);
@@ -61,8 +61,17 @@ describe('browser storage', () => {
     expect(loadProgress(browser)).toEqual(progress);
   });
 
+  it('can defer an ending until its encounter is complete', () => {
+    const approach = choose(startProgress(48), 0, { deferEnding: true });
+    expect(sceneOf(approach).id).toBe(42);
+    expect(approach.endings).toEqual([]);
+    const completed = discoverEnding(approach);
+    expect(completed.endings).toEqual([42]);
+    expect(discoverEnding(completed)).toBe(completed);
+  });
+
   it('recovers memories from a save made before the journal tracked them', () => {
-    const progress = [2, 0].reduce(choose, startProgress());
+    const progress = [2, 0].reduce((previous, index) => choose(previous, index), startProgress());
     const { memories, ...earlierSave } = progress;
     expect(memories).toEqual([9]);
     expect(loadProgress(storage(JSON.stringify(earlierSave)))).toEqual(progress);
