@@ -423,10 +423,15 @@ test('fits landscape phone controls and supports touch choices and movement', as
   const start = { x: place.x + place.width * .36, y: chapter.y - 24, id: 0 };
   await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [start] });
   await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ ...start, x: start.x + 52, y: start.y - 38 }] });
-  await expect(page.locator('#joystick')).toBeVisible();
+  const joystick = page.locator('#joystick');
+  await expect(joystick).toBeVisible();
   await expect(page.getByRole('button', { name: 'Speak to Imral', exact: true })).toBeVisible();
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ ...start, x: start.x + 86, y: start.y - 56 }] });
+  await expect(joystick).toHaveClass(/\bsprinting\b/);
+  await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ ...start, x: start.x + 32, y: start.y - 24 }] });
+  await expect(joystick).not.toHaveClass(/\bsprinting\b/);
   await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
-  await expect(page.locator('#joystick')).toBeHidden();
+  await expect(joystick).toBeHidden();
   await open(page, '?scene=9');
   await expect(page.getByRole('button', { name: 'Say "Combustion!"' })).toBeHidden();
   await page.getByRole('button', { name: 'Choices', exact: true }).tap();

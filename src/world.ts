@@ -133,6 +133,7 @@ export class World {
   private readonly sunlight = new THREE.DirectionalLight(0xdce5dc, 2.3);
   private readonly keys = new Set<string>();
   private readonly touch = new THREE.Vector2();
+  private touchSprinting = false;
   private readonly picker = new THREE.Raycaster();
   private readonly floor = new THREE.Plane(new THREE.Vector3(0, 1, 0));
   private route: Point[] = [];
@@ -405,12 +406,19 @@ export class World {
 
   private stopWalking(): void { this.route = []; this.approach = undefined; }
 
-  clearInput(): void { this.keys.clear(); if (!this.performing) this.stopWalking(); this.touch.set(0, 0); }
+  clearInput(): void {
+    this.keys.clear();
+    if (!this.performing) this.stopWalking();
+    this.touch.set(0, 0);
+    this.touchSprinting = false;
+  }
 
-  steer(x: number, z: number): void {
-    if (this.paused || !this.shown || this.performing) return;
+  steer(x: number, z: number, sprinting: boolean): boolean {
+    if (this.paused || !this.shown || this.performing || this.stage?.fatal || this.duel?.health === 0) return false;
     this.touch.set(x, z);
+    this.touchSprinting = sprinting && this.counterweightPhase !== 'carried';
     if (x || z) this.stopWalking();
+    return this.touchSprinting;
   }
 
   walkAt(clientX: number, clientY: number): void {
@@ -1290,7 +1298,8 @@ export class World {
     }
     if (!direction.lengthSq()) { this.player.animate('idle'); return; }
     direction.normalize();
-    const sprint = this.counterweightPhase !== 'carried' && (this.keys.has('ShiftLeft') || this.keys.has('ShiftRight'));
+    const sprint = this.counterweightPhase !== 'carried'
+      && (this.keys.has('ShiftLeft') || this.keys.has('ShiftRight') || (!x && !z && this.touchSprinting));
     const speed = Math.min((sprint ? 5.5 : 3.4) * delta * throttle, remaining);
     const moved = this.move(player.position, direction.x * speed, direction.y * speed);
     player.rotation.y = Math.atan2(direction.x, direction.y);

@@ -69,6 +69,8 @@ button:disabled { cursor: default; opacity: .55; }
 .viewport canvas { display: block; width: 100%; height: 100%; }
 .joystick { position: absolute; z-index: 1; width: 80px; height: 80px; transform: translate(-50%, -50%); border: 1px solid #e7bf84a3; border-radius: 50%; background: #12130f70; pointer-events: none; }
 .joystick span { position: absolute; width: 27px; height: 27px; border: 1px solid #f1cc88; border-radius: 50%; background: #9a7858dd; top: 50%; left: 50%; transform: translate(calc(-50% + var(--stick-x, 0px)), calc(-50% + var(--stick-y, 0px))); }
+.joystick.sprinting { border-color: #f7d39a; box-shadow: 0 0 0 3px #c9914766; }
+.joystick.sprinting span { background: #be8a46e8; }
 .stage-shade {
   pointer-events: none;
   background: radial-gradient(ellipse at 50% 42%, transparent 40%, #0a0e0d66 100%), linear-gradient(0deg, #090c0bcf, transparent 32%), linear-gradient(180deg, #0c100e61, transparent 19%);

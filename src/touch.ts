@@ -1,13 +1,13 @@
 interface PointerActions {
   walk: (x: number, y: number) => void;
-  steer: (x: number, z: number) => void;
+  steer: (x: number, z: number, sprinting: boolean) => boolean;
 }
 
 export function bindWorldPointer(world: HTMLElement, joystick: HTMLElement, actions: PointerActions): void {
-  let finger: { id: number; x: number; y: number; moved: boolean } | undefined;
+  let finger: { id: number; x: number; y: number; moved: boolean; sprinting: boolean } | undefined;
   world.addEventListener('pointerdown', (event) => {
     if (event.pointerType !== 'touch' || event.button !== 0 || finger) return;
-    finger = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: false };
+    finger = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: false, sprinting: false };
     world.setPointerCapture(event.pointerId);
   });
   world.addEventListener('pointermove', (event) => {
@@ -24,9 +24,10 @@ export function bindWorldPointer(world: HTMLElement, joystick: HTMLElement, acti
       finger.moved = true;
     }
     const reach = Math.max(32, length);
+    finger.sprinting = length >= (finger.sprinting ? 54 : 68);
     joystick.style.setProperty('--stick-x', `${dx / reach * 25}px`);
     joystick.style.setProperty('--stick-y', `${dz / reach * 25}px`);
-    actions.steer(dx / reach, dz / reach);
+    joystick.classList.toggle('sprinting', actions.steer(dx / reach, dz / reach, finger.sprinting));
   });
   function stop(event: PointerEvent): void {
     if (event.type === 'pointerup' && event.pointerType !== 'touch' && event.button === 0) {
@@ -35,9 +36,10 @@ export function bindWorldPointer(world: HTMLElement, joystick: HTMLElement, acti
     }
     if (!finger || event.pointerId !== finger.id) return;
     if (event.type === 'pointerup' && !finger.moved) actions.walk(event.clientX, event.clientY);
-    if (finger.moved) actions.steer(0, 0);
+    if (finger.moved) actions.steer(0, 0, false);
     finger = undefined;
     joystick.hidden = true;
+    joystick.classList.remove('sprinting');
   }
   for (const event of ['pointerup', 'pointercancel', 'lostpointercapture'] as const) world.addEventListener(event, stop);
 }

@@ -601,7 +601,7 @@ document.addEventListener('visibilitychange', () => {
 
 bindWorldPointer(viewport, element('joystick'), {
   walk: (x, y) => world?.walkAt(x, y),
-  steer: (x, z) => world?.steer(x, z),
+  steer: (x, z, sprinting) => world?.steer(x, z, sprinting) ?? false,
 });
 
 function indicateOverflow(): void {

@@ -61,6 +61,8 @@
   drifting dust and a low rumble before the ending.
 - Gave the tombs of Alden a moonlit sky, drifting ground mist and lanterns
   among the graves.
+- Added touch sprinting. Drag farther from the joystick center to run and
+  pull back to walk.
 - Added deeper mountain scenery, layered skies and a wider outdoor camera.
 - Added clickable world markers and removed overlapping equipment from
   character models.
