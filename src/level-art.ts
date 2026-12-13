@@ -9,6 +9,7 @@ import { landscape } from './landscape';
 const wood = 0x745339;
 const iron = 0x465054;
 const stone = 0x4a5652;
+const warmSealColor = new THREE.Color(0xffc479);
 const themes: Record<Theme, { background: number; floor: number; wall: number; light: number; outdoors?: boolean }> = {
   dungeon: { background: 0x172a2b, floor: 0x9baca8, wall: 0x8aaba8, light: 0x9dc8d3 },
   library: { background: 0x302722, floor: 0xc4a487, wall: 0xb8a694, light: 0xdab293 },
@@ -88,6 +89,7 @@ export class LevelArt {
   private readonly castleDoors: { opening: Point; hinge: THREE.Group }[] = [];
   private counterweight?: {
     gate: Gate; stone: THREE.Group; plate: THREE.Group;
+    seal: THREE.Group; sealGlow: THREE.MeshBasicMaterial;
     rune: THREE.MeshLambertMaterial; inlay: THREE.MeshLambertMaterial;
   };
   private trolleyArt?: { root: THREE.Group; handle: THREE.Group; wheels: THREE.Group[]; x: number; z: number };
@@ -198,7 +200,7 @@ export class LevelArt {
       if (sceneId === 19) this.scorchCrate();
       this.object.add(this.magicTarget);
     }
-    if (stage.encounter?.kind === 'spell') this.spellBolt = this.buildSpellBolt();
+    if (stage.encounter?.kind === 'spell' || stage.counterweight) this.spellBolt = this.buildSpellBolt();
     if (stage.encounter?.kind === 'duel' && stage.encounter.warded) {
       const rings = new THREE.Group();
       const arc = new THREE.TorusGeometry(1.14, .023, 6, 36, Math.PI * .72);
@@ -1068,7 +1070,21 @@ export class LevelArt {
       slab(this.object, box, inlay, plate.x, .068, z, .09, .028, .24);
     }
     this.object.add(stoneGroup, plateGroup);
-    this.counterweight = { gate: this.buildGate(gate), stone: stoneGroup, plate: plateGroup, rune, inlay };
+    const gateway = this.buildGate(gate);
+    const seal = new THREE.Group();
+    seal.position.set(.72, 1.23, .14);
+    const outline = new THREE.RingGeometry(.21, .246, 6);
+    const sealGlow = new THREE.MeshBasicMaterial({ color: 0x8fd6ef, transparent: true, opacity: .82, depthWrite: false, side: THREE.DoubleSide });
+    const ring = new THREE.Mesh(outline, sealGlow);
+    ring.rotation.z = Math.PI / 2;
+    seal.add(ring);
+    for (const angle of [-.72, 0, .72]) {
+      const stroke = slab(seal, box, sealGlow, 0, 0, 0, .041, .32, .025);
+      stroke.rotation.z = angle;
+    }
+    gateway.door.add(seal);
+    this.resources.push(outline, sealGlow);
+    this.counterweight = { gate: gateway, stone: stoneGroup, plate: plateGroup, seal, sealGlow, rune, inlay };
   }
 
   moveCounterweight(x: number, y: number, z: number, angle: number, glow: number): void {
@@ -1079,10 +1095,22 @@ export class LevelArt {
     rune.emissiveIntensity = .56 + glow * 1.05;
   }
 
-  openCounterweightGate(amount: number): void {
+  warmFrostSeal(amount: number): void {
+    if (!this.counterweight) return;
+    const { seal, sealGlow } = this.counterweight;
+    seal.visible = amount < 1;
+    seal.scale.setScalar(1 + amount * .29);
+    sealGlow.color.setHex(0x8fd6ef).lerp(warmSealColor, Math.min(amount * 2, 1));
+    sealGlow.opacity = .82 * (1 - amount);
+  }
+
+  openCounterweightGate(amount: number, platePressed = true): void {
     if (!this.counterweight) return;
     const { gate, plate, inlay } = this.counterweight;
     this.openGate(gate, amount);
+    if (!platePressed) return;
+    this.counterweight.seal.visible = amount < 1;
+    this.counterweight.sealGlow.opacity = .82 * (1 - amount);
     plate.position.y = .14 - amount * .055;
     inlay.color.setHex(0x76b997);
     inlay.emissive.setHex(0x549c7d);
@@ -1203,14 +1231,15 @@ export class LevelArt {
 
   get practiceTarget(): Point { return this.magicBase; }
 
-  moveSpellBolt(word: 'fire' | 'ripples', origin: THREE.Vector3, progress: number): void {
+  moveSpellBolt(word: 'fire' | 'ripples', origin: THREE.Vector3, progress: number, destination?: THREE.Vector3): void {
     const bolt = this.spellBolt;
     if (!bolt) return;
     const { root, light, trail } = bolt;
+    const target = destination ?? this.magicBase;
     root.visible = true;
-    root.position.lerpVectors(origin, this.magicBase, progress);
-    root.position.y += .57 * progress + Math.sin(progress * Math.PI) * .57;
-    root.rotation.y = Math.atan2(this.magicBase.x - origin.x, this.magicBase.z - origin.z);
+    root.position.lerpVectors(origin, target, progress);
+    root.position.y += (destination ? 0 : .57 * progress) + Math.sin(progress * Math.PI) * .57;
+    root.rotation.y = Math.atan2(target.x - origin.x, target.z - origin.z);
     root.scale.setScalar(.77 + Math.sin(progress * Math.PI) * .42);
     light.color.setHex(word === 'fire' ? 0xffd493 : 0xc6f0fb);
     trail.color.setHex(word === 'fire' ? 0xf88a4a : 0x74d7ff);

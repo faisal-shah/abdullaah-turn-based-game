@@ -60,13 +60,14 @@ interface KeyPickup {
 }
 
 interface PropAction {
-  kind: 'lever' | 'journal' | 'door';
+  kind: 'lever' | 'journal' | 'door' | 'seal';
   point: Point;
   range: number;
   resolve: (completed: boolean) => void;
   started?: number;
   sounded?: boolean;
   crossing?: boolean;
+  bolt?: { origin: THREE.Vector3; target: THREE.Vector3 };
 }
 
 interface MapPickup {
@@ -198,6 +199,9 @@ export class World {
       || this.templePassage || this.cookieOffering || this.rubbleCast || this.guildFarewell !== undefined || this.duelVictoryAt > this.time);
   }
   get hasCellKey(): boolean { return this.stageId === 2 && this.keyInHand; }
+  get canMeltFrostSeal(): boolean {
+    return Boolean(this.stage?.counterweight) && this.counterweightPhase === 'rest';
+  }
 
   isLockedChoice(sceneId: number, choice: number): boolean {
     return sceneId === this.stageId && this.stage?.counterweight?.unlockChoice === choice && this.counterweightPhase !== 'open';
@@ -810,6 +814,12 @@ export class World {
     return this.startPropAction('door', 10, .45);
   }
 
+  meltFrostSeal(): Promise<boolean> {
+    const gate = this.stage?.counterweight?.gate;
+    if (!gate || !this.canMeltFrostSeal) return Promise.resolve(false);
+    return this.startPropAction('seal', 5, .68, { x: gate.x, z: gate.z + 1.42 });
+  }
+
   followImralToTemple(): Promise<boolean> {
     if (this.stageId !== 16 || !this.level || !this.opponent || this.performing || !this.shown || this.paused) return Promise.resolve(false);
     const doorway = this.level.tiles.find(({ piece, row }) => piece === 'a' && row === 0);
@@ -847,8 +857,7 @@ export class World {
     else if (!arrived && !this.route.length) this.finishTemplePassage(false);
   }
 
-  private startPropAction(kind: PropAction['kind'], scene: number, range: number): Promise<boolean> {
-    const point = this.encounterPoint();
+  private startPropAction(kind: PropAction['kind'], scene: number, range: number, point = this.encounterPoint()): Promise<boolean> {
     if (this.stageId !== scene || !point || this.performing || !this.shown || this.paused) return Promise.resolve(false);
     this.clearInput();
     if (!this.walkToMarker(point, range)) return Promise.resolve(false);
@@ -858,6 +867,13 @@ export class World {
   private finishPropAction(completed: boolean): void {
     const action = this.propAction;
     this.propAction = undefined;
+    if (action?.kind === 'seal') {
+      const amount = completed ? 1 : 0;
+      this.art?.hideSpellBolt();
+      this.art?.warmFrostSeal(amount);
+      this.art?.openCounterweightGate(amount, false);
+      if (completed) this.counterweightPhase = 'open';
+    }
     if (!completed && action?.started !== undefined) {
       this.interacted = false;
       if (action.kind === 'door') this.art?.openCastleDoor(0);
@@ -875,15 +891,23 @@ export class World {
         return;
       }
       this.stopWalking();
-      this.interacted = true;
-      const facing = action.kind === 'door' ? this.art.castlePassage ?? action.point : action.point;
+      if (action.kind !== 'seal') this.interacted = true;
+      const facing = action.kind === 'door' ? this.art.castlePassage ?? action.point
+        : action.kind === 'seal' ? this.stage?.counterweight?.gate ?? action.point : action.point;
       player.rotation.y = Math.atan2(facing.x - player.position.x, facing.z - player.position.z);
-      this.player.animate('interact', true);
+      this.player.animate(action.kind === 'seal' ? 'spell' : 'interact', true);
       action.started = this.time;
     }
     const elapsed = this.time - action.started;
     if (elapsed >= .31 && !action.sounded) {
-      this.events.sound(action.kind === 'journal' ? 'paper' : action.kind);
+      if (action.kind === 'seal') {
+        this.events.sound('spell-release');
+        const gate = this.stage?.counterweight?.gate;
+        if (gate) action.bolt = {
+          origin: this.player.keyHandPosition(new THREE.Vector3()),
+          target: new THREE.Vector3(gate.x, 1.23, gate.z + .18),
+        };
+      } else this.events.sound(action.kind === 'journal' ? 'paper' : action.kind);
       action.sounded = true;
     }
     if (action.kind === 'lever') {
@@ -892,6 +916,18 @@ export class World {
     } else if (action.kind === 'journal') {
       this.art.openJournal(THREE.MathUtils.smoothstep(elapsed, .30, .95));
       if (elapsed > 1.41) this.finishPropAction(true);
+    } else if (action.kind === 'seal') {
+      if (action.bolt && elapsed < .63) {
+        this.art.moveSpellBolt('fire', action.bolt.origin, THREE.MathUtils.clamp((elapsed - .31) / .32, 0, 1), action.bolt.target);
+      } else if (action.bolt) {
+        this.art.hideSpellBolt();
+        this.art.spell('fire', action.bolt.target, this.time, 1.05);
+        this.events.sound('fire');
+        action.bolt = undefined;
+      }
+      this.art.warmFrostSeal(THREE.MathUtils.smoothstep(elapsed, .64, 1.10));
+      this.art.openCounterweightGate(THREE.MathUtils.smoothstep(elapsed, .99, 1.55), false);
+      if (elapsed > 1.66) this.finishPropAction(true);
     } else {
       this.art.openCastleDoor(THREE.MathUtils.smoothstep(elapsed, .32, .99));
       const passage = this.art.castlePassage;

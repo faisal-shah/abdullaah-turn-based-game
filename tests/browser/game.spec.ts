@@ -154,6 +154,30 @@ for (const [side, arrival, tool, destination] of [
   });
 }
 
+test('remembers Combustion and melts the seal before taking the library passage', async ({ page }) => {
+  await page.addInitScript(() => {
+    const key = 'abdullaah-turn-based-game.save';
+    if (!localStorage.getItem(key)) {
+      localStorage.setItem(key, JSON.stringify({ version: 1, path: [1, 2, 5], memories: [9], loops: 0, endings: [] }));
+    }
+  });
+  await open(page);
+  const actions = page.locator('#actions');
+  const fire = actions.getByRole('button', { name: 'Combustion on the seal', exact: true });
+  const take = actions.getByRole('button', { name: 'Take left archway', exact: true });
+  await expect(take).toBeHidden();
+  await fire.click();
+  await expect(page.getByText('Melting the frost seal…', { exact: true })).toBeVisible();
+  await expect(take).toBeVisible();
+  await expect(page.locator('#scene-index')).toHaveText('Scene 05');
+  await take.click();
+  await expect(page.getByRole('heading', { name: 'The left archway', exact: true })).toBeVisible();
+
+  await open(page, '?scene=5');
+  await expect(fire).toBeHidden();
+  await expect(actions.getByRole('button', { name: 'Walk to the runestone', exact: true })).toBeVisible();
+});
+
 test('pushes open the castle door and walks through before the next scene', async ({ page }) => {
   await open(page, '?scene=10');
   await page.getByRole('button', { name: 'Choose the left door', exact: true }).click();

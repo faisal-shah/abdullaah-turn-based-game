@@ -336,6 +336,11 @@ function renderInteraction(): void {
   } else if (status.mode === 'exits') {
     if (status.busy) return;
     if (status.mechanism) actions.append(actionButton(status.mechanism, status.nearest ? null : 'E', () => world?.useCounterweight()));
+    if (world?.canMeltFrostSeal && progress.memories.includes(9)) {
+      actions.append(actionButton('Combustion on the seal', null, () => {
+        if (!stagedChoice && world?.canMeltFrostSeal) animateChoice(undefined, 'Melting the frost seal…', world.meltFrostSeal());
+      }));
+    }
     if (status.inspection) actions.append(actionButton(status.inspection, status.nearest ? null : 'E', () => world?.interact('encounter')));
     for (const exit of status.exits) {
       if (exit.choice === status.lockedChoice) continue;

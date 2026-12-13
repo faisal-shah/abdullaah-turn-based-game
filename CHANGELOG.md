@@ -63,6 +63,8 @@
   among the graves.
 - Added touch sprinting. Drag farther from the joystick center to run and
   pull back to walk.
+- Let players who know Combustion melt the frost seal at the corridor fork
+  and open the library passage.
 - Added deeper mountain scenery, layered skies and a wider outdoor camera.
 - Added clickable world markers and removed overlapping equipment from
   character models.
