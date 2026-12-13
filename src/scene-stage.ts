@@ -3,7 +3,7 @@ import type { EnemyAttack } from './combat';
 
 export type Character = 'player' | 'mage' | 'guard' | 'hooded' | 'skeleton';
 type Encounter =
-  | { kind: 'interact'; label: string; result: string; point?: Point; approachLabel?: string }
+  | { kind: 'interact'; label: string; result: string; point?: Point; approachLabel?: string; range?: number }
   | { kind: 'duel'; label: string; required: boolean; attacks?: readonly EnemyAttack[]; health?: number; warded?: boolean }
   | { kind: 'spell'; label: string }
   | { kind: 'choice'; label: string; choice: number; point?: Point };
@@ -133,7 +133,13 @@ export const stages: Record<number, SceneStage> = {
     level: 'keep', adventureTitle: 'The Warden’s chamber', character: 'guard', effect: 'souls',
     encounter: { kind: 'duel', label: 'Face the Warden', required: true, attacks: ['cut', 'cleave'], health: 6, warded: true },
   },
-  43: { level: 'keep', character: 'skeleton', effect: 'summon', fatal: true },
+  43: {
+    level: 'keep', character: 'hooded', effect: 'summon', endingAfterInteraction: true,
+    encounter: {
+      kind: 'interact', label: 'Place the cookie', result: 'The twins arrive. Both have eyes for the cookie.',
+      point: { x: 0, z: 0 }, range: .94,
+    },
+  },
   44: { level: 'enemy-castle', character: 'guard', encounter: duel('Duel the general', true, ['cut', 'cleave', 'cut']) },
   45: { level: 'enemy-castle', character: 'guard', fatal: true },
   46: { level: 'keep', character: 'guard', encounter: duel('Duel the Warlord', false, ['cleave', 'cut', 'cleave']) },

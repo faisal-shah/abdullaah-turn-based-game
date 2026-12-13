@@ -108,6 +108,11 @@ interface DodgeStep {
   progress: number;
 }
 
+interface CookieOffering {
+  started: number;
+  landed: boolean;
+}
+
 interface GuardPursuit extends OpponentWalk {
   nextPath: number;
 }
@@ -144,6 +149,7 @@ export class World {
   private guardPursuit?: GuardPursuit;
   private templePassage?: TemplePassage;
   private guildFarewell?: number;
+  private cookieOffering?: CookieOffering;
   private duel?: Duel;
   private dodgeStep?: DodgeStep;
   private duelVictoryAt = 0;
@@ -181,7 +187,7 @@ export class World {
   }
   private get performing(): boolean {
     return Boolean(this.pickup || this.propAction || this.mapPickup || this.practiceCast || this.counterweightMoving
-      || this.templePassage || this.guildFarewell !== undefined || this.duelVictoryAt > this.time);
+      || this.templePassage || this.cookieOffering || this.guildFarewell !== undefined || this.duelVictoryAt > this.time);
   }
   get hasCellKey(): boolean { return this.stageId === 2 && this.keyInHand; }
 
@@ -232,6 +238,7 @@ export class World {
     this.opponentWalk = undefined;
     this.guardPursuit = undefined;
     this.guildFarewell = undefined;
+    this.cookieOffering = undefined;
     this.keyInHand = false;
     this.gateUnlocked = this.leftCell = false;
     this.passedThroughExit = false;
@@ -311,6 +318,20 @@ export class World {
       } else {
         opponent.object.position.set(post.x, 0, post.z);
       }
+    } else if (sceneId === 43) {
+      const twin = await Actor.create('hooded');
+      if (change !== this.change) { twin.dispose(); return; }
+      for (const [index, spirit] of [opponent, twin].entries()) {
+        const side = index === 0 ? -1 : 1;
+        spirit.style('ghost');
+        spirit.showBlades(false);
+        spirit.setHeightScale(.76);
+        const position = spirit.object.position.set(focus.x + side * 1.64, .06, focus.z - .23);
+        spirit.object.rotation.y = Math.atan2(focus.x - position.x, focus.z - position.z);
+        spirit.fadeSpirit(completedEnding ? 1 : 0);
+      }
+      this.companion = twin;
+      this.scene.add(twin.object);
     } else if (sceneId === 29) {
       const mentor = await Actor.create('mage', true);
       if (change !== this.change) { mentor.dispose(); return; }
@@ -432,6 +453,11 @@ export class World {
     return point ? distance(this.player.object.position, point) : Infinity;
   }
 
+  private get interactionRange(): number {
+    const encounter = this.stage?.encounter;
+    return encounter?.kind === 'interact' ? encounter.range ?? encounterRange : encounterRange;
+  }
+
   private closestExit(): WorldExit | undefined {
     const position = this.player.object.position;
     let closest: WorldExit | undefined;
@@ -485,8 +511,8 @@ export class World {
       this.dodgeStep = undefined;
     }
     if (this.duel) return;
-    if (this.encounterDistance() > encounterRange) {
-      this.walkToMarker(point, encounterRange);
+    if (this.encounterDistance() > this.interactionRange) {
+      this.walkToMarker(point, this.interactionRange);
       return;
     }
     this.stopWalking();
@@ -508,6 +534,14 @@ export class World {
       }
       const player = this.player.object;
       player.rotation.y = Math.atan2(point.x - player.position.x, point.z - player.position.z);
+      if (this.stageId === 43) {
+        if (!this.opponent || !this.companion) return;
+        this.clearInput();
+        this.cookieOffering = { started: this.time, landed: false };
+        this.player.animate('pickup', true);
+        this.publish();
+        return;
+      }
       this.player.animate('interact', true);
       if (this.stageId === 31 && this.opponent) {
         this.guildFarewell = this.time;
@@ -961,6 +995,32 @@ export class World {
     }
   }
 
+  private updateCookieOffering(): void {
+    if (this.stageId !== 43 || !this.art || !this.level) return;
+    const point = this.level.focus;
+    const offering = this.cookieOffering;
+    const elapsed = offering ? this.time - offering.started : 0;
+    const amount = this.interacted ? 1 : THREE.MathUtils.smoothstep(elapsed, .34, .63);
+    const arrival = this.interacted ? 1 : THREE.MathUtils.smoothstep(elapsed, .76, 1.92);
+    const lift = arrival * (1.91 + (this.reduced.matches ? 0 : .065 * Math.sin(this.time * 4)));
+    this.art.placeCookie(this.player.keyHandPosition(this.keyHand), point, amount, this.player.object.rotation.y, lift);
+    if (!offering || !this.opponent || !this.companion) return;
+    if (amount === 1 && !offering.landed) {
+      offering.landed = true;
+      this.events.sound('cookie-tap');
+      this.events.sound('ripples');
+      this.art.spell('ripples', point, this.time, 1.52);
+    }
+    for (const twin of [this.opponent, this.companion]) {
+      twin.fadeSpirit(arrival);
+      if (!this.reduced.matches) twin.object.position.y = -.36 + .42 * arrival;
+    }
+    if (arrival === 1) {
+      this.cookieOffering = undefined;
+      this.interacted = true;
+    }
+  }
+
   private updateGuardPursuit(delta: number): void {
     const pursuit = this.guardPursuit;
     const guard = this.opponent;
@@ -1052,6 +1112,8 @@ export class World {
       this.lastWarning = danger;
     } else if (this.guildFarewell !== undefined) {
       status = { mode: 'event', label: 'The envoy scatters into the wind…' };
+    } else if (this.cookieOffering) {
+      status = { mode: 'event', label: this.cookieOffering.landed ? 'The twins are arriving…' : 'Placing the cookie…' };
     } else if (this.hasCellKey && this.art?.cellExit) {
       status = {
         mode: this.encounterDistance() <= (this.gateUnlocked ? exitRange : gateRange) ? 'near' : 'away',
@@ -1071,7 +1133,7 @@ export class World {
         : mechanismNear ? 'Set the weight down' : 'Walk to the plate'
         : undefined;
       const inspection = !this.interacted && encounter?.kind === 'interact'
-        ? this.encounterDistance() <= encounterRange ? encounter.label : encounter.approachLabel ?? 'Walk to the marker'
+        ? this.encounterDistance() <= this.interactionRange ? encounter.label : encounter.approachLabel ?? 'Walk to the marker'
         : undefined;
       const result = this.interacted && encounter?.kind === 'interact' ? encounter.result : undefined;
       const guidance = this.stage.exits.length === 1 ? this.stage.exits[0].label : 'Choose a passage';
@@ -1081,7 +1143,7 @@ export class World {
       status = { mode: 'exits', label, exits: this.stage.exits, nearest, lockedChoice: locked, mechanism, inspection, busy: this.counterweightMoving };
     } else if (encounter && encounter.kind !== 'spell') {
       if (!this.interacted) {
-        status = { mode: this.encounterDistance() <= encounterRange && (encounter.kind !== 'duel' || this.opponent) ? 'near' : 'away', label: encounter.label };
+        status = { mode: this.encounterDistance() <= this.interactionRange && (encounter.kind !== 'duel' || this.opponent) ? 'near' : 'away', label: encounter.label };
       } else if (encounter.kind === 'interact') {
         status = { mode: 'interacted', label: encounter.result };
       }
@@ -1165,7 +1227,7 @@ export class World {
     }
     if (this.time < this.wakingUntil || (this.pickup && this.pickup.phase !== 'approach')
       || (this.propAction?.started !== undefined && !this.propAction.crossing) || this.mapPickup?.started !== undefined || this.practiceCast
-      || this.counterweightMoving || this.guildFarewell !== undefined) return;
+      || this.counterweightMoving || this.cookieOffering || this.guildFarewell !== undefined) return;
     const x = Number(this.keys.has('KeyD') || this.keys.has('ArrowRight')) - Number(this.keys.has('KeyA') || this.keys.has('ArrowLeft'));
     const z = Number(this.keys.has('KeyS') || this.keys.has('ArrowDown')) - Number(this.keys.has('KeyW') || this.keys.has('ArrowUp'));
     const player = this.player.object;
@@ -1252,6 +1314,7 @@ export class World {
       this.updateGuardPursuit(step);
       this.updateDuel(step);
       this.player.update(step);
+      this.updateCookieOffering();
       this.updatePickup();
       this.updatePropAction();
       this.updateMapPickup();
@@ -1268,7 +1331,7 @@ export class World {
     }
     const active = Boolean(this.duel && !isFinished(this.duel));
     const danger = this.duel && isTelegraphing(this.duel, this.time) ? incomingAttack(this.duel) : undefined;
-    const marker = !this.leftCell && !this.templePassage && this.guildFarewell === undefined && Boolean(this.hasCellKey || this.counterweightTarget()
+    const marker = !this.leftCell && !this.templePassage && !this.cookieOffering && this.guildFarewell === undefined && Boolean(this.hasCellKey || this.counterweightTarget()
       || (this.stage?.encounter && this.stage.encounter.kind !== 'spell' && !this.interacted && (!this.duel || active)));
     this.art.setFocus(this.encounterPoint() ?? this.level.focus);
     if (this.opponent) {
@@ -1276,7 +1339,7 @@ export class World {
         this.time, delta, this.reduced.matches);
     }
     this.art.setDestination(this.approach ? undefined : this.route.at(-1));
-    this.art.update(this.time, this.reduced.matches, marker, this.encounterDistance() <= encounterRange, danger);
+    this.art.update(this.time, this.reduced.matches, marker, this.encounterDistance() <= this.interactionRange, danger);
     this.followCamera(this.reduced.matches ? 1 : 1 - Math.exp(-delta * 4));
     this.publish();
     this.showMarker(marker && !this.duel && !this.performing ? this.encounterPoint() : undefined);

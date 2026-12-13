@@ -55,6 +55,8 @@
   victory, leaving more of the fight visible.
 - Synced the dodge backstep to the character animation so the player moves
   away over the course of the step.
+- Let players place the summoning circle's cookie and watch the twins arrive
+  before the ending appears.
 - Added deeper mountain scenery, layered skies and a wider outdoor camera.
 - Added clickable world markers and removed overlapping equipment from
   character models.

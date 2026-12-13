@@ -1,5 +1,5 @@
 export type Sound =
-  | 'choice' | 'interact' | 'keys' | 'door' | 'lever' | 'paper'
+  | 'choice' | 'interact' | 'keys' | 'door' | 'lever' | 'paper' | 'cookie-tap'
   | 'fire' | 'ripples' | 'spell-release' | 'school-alarm' | 'guild-echo'
   | 'strike' | 'parry' | 'hit' | 'finish' | 'dodge' | 'windup' | 'cleave' | 'ward'
   | 'stone-step' | 'earth-step' | 'armor-step';
@@ -14,6 +14,7 @@ const effects: Record<Sound, Effect> = {
   door: { duration: .33, sweep: [88, 52, .048, 'triangle'], noise: [335, .13, 2.4] },
   lever: { duration: .48, sweep: [168, 83, .071, 'triangle'], noise: [684, .16, 1.8] },
   paper: { duration: .20, noise: [1120, .093, 1.2] },
+  'cookie-tap': { duration: .14, sweep: [160, 57, .041, 'triangle'], noise: [787, .055, 1.1] },
   fire: { duration: .58, sweep: [98, 35, .082, 'triangle'], noise: [523, .21, .56] },
   ripples: { duration: .48, sweep: [139, 594, .080, 'sine'], noise: [330, .14, 1.7] },
   'spell-release': { duration: .22, sweep: [490, 208, .056, 'sine'], noise: [780, .069, 1.15] },

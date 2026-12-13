@@ -252,6 +252,19 @@ test('hears the Guild and waits for its envoy to disappear before the ending', a
   await expect(page.locator('#scene-index')).toHaveText('The End · Scene 31');
 });
 
+test('places the summoning cookie and waits for the twins before the ending', async ({ page }) => {
+  await open(page, '?scene=43');
+  const actions = page.locator('#actions');
+  await expect(page.locator('#scene-index')).toHaveText('Scene 43');
+  await actions.getByRole('button', { name: 'Walk to the marker', exact: true }).click();
+  await actions.getByRole('button', { name: 'Place the cookie', exact: true }).click();
+  await expect(page.getByText('Placing the cookie…', { exact: true })).toBeVisible();
+  await expect(page.getByText('The twins are arriving…', { exact: true })).toBeVisible();
+  await expect(page.locator('#scene-index')).toHaveText('Scene 43');
+  await expect(page.getByText('The twins arrive. Both have eyes for the cookie.', { exact: true })).toBeVisible();
+  await expect(page.locator('#scene-index')).toHaveText('The End · Scene 43');
+});
+
 test('clicks to walk and plays footsteps with sound effects enabled', async ({ page }) => {
   await page.addInitScript(() => {
     const createOscillator = AudioContext.prototype.createOscillator;

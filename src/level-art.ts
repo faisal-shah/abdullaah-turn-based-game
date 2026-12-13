@@ -79,6 +79,7 @@ export class LevelArt {
   private journalCover?: THREE.Group;
   private readonly key?: THREE.Group;
   private readonly keyStart?: THREE.Vector3;
+  private readonly cookie?: THREE.Group;
   private readonly map?: { sheet: THREE.Group; floor: THREE.Vector3 };
   private keyHeld = false;
   private cellGate?: Gate;
@@ -199,8 +200,11 @@ export class LevelArt {
       this.resources.push(arc, glow);
       this.ward = { rings, glow };
     }
-    if (sceneId === 43) this.shape(cylinder, level.focus.x, .082, level.focus.z, .19, .028, .19, 0xa58954);
-    if (stage.effect === 'summon') this.summoning(level.focus);
+    if (sceneId === 43) this.cookie = this.buildCookie();
+    if (stage.effect === 'summon') {
+      this.summoning(level.focus);
+      if (sceneId !== 43) this.spell('ripples', level.focus);
+    }
     if (stage.effect === 'ripples' || stage.effect === 'loop') this.spell('ripples', level.focus);
     if (stage.effect === 'fire') this.spell('fire', level.focus);
     if (stage.effect === 'souls') this.spell('souls', level.theme === 'keep' ? { x: 2, z: -4 } : level.focus);
@@ -994,7 +998,37 @@ export class LevelArt {
       const angle = i * Math.PI / 4;
       this.shape(box, x + 1.66 * Math.sin(angle), .065, z + 1.66 * Math.cos(angle), .13, .024, .19, 0xc4afea, angle);
     }
-    this.spell('ripples', { x, z });
+  }
+
+  private buildCookie(): THREE.Group {
+    const cookie = new THREE.Group();
+    const dough = new THREE.MeshLambertMaterial({ color: 0xe1ae64, emissive: 0xad6c32, emissiveIntensity: .18 });
+    const chocolate = new THREE.MeshLambertMaterial({ color: 0x503026 });
+    const base = new THREE.Mesh(cylinder, dough);
+    base.scale.set(.23, .064, .22);
+    cookie.add(base);
+    for (const [x, z] of [[-.12, -.07], [-.028, -.12], [.11, -.056], [.06, .105], [-.082, .083], [.01, .023]]) {
+      const chip = new THREE.Mesh(rock, chocolate);
+      chip.position.set(x, .036, z);
+      chip.scale.set(.039, .023, .038);
+      chip.rotation.y = x * 16;
+      cookie.add(chip);
+    }
+    cookie.visible = false;
+    this.object.add(cookie);
+    this.resources.push(dough, chocolate);
+    return cookie;
+  }
+
+  placeCookie(hand: THREE.Vector3, point: Point, amount: number, heading: number, lift: number): void {
+    if (!this.cookie) return;
+    this.cookie.visible = true;
+    this.cookie.position.set(
+      THREE.MathUtils.lerp(hand.x, point.x, amount),
+      THREE.MathUtils.lerp(hand.y, .10 + lift, amount),
+      THREE.MathUtils.lerp(hand.z, point.z, amount),
+    );
+    this.cookie.rotation.set(-.42 * (1 - amount) + lift * .24, heading, 0);
   }
 
   private scorchCrate(): void {
