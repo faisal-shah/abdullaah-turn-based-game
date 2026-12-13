@@ -126,6 +126,8 @@ export class LevelArt {
         this.buildGateFrame(tile);
       } else if (sceneId === 48 && tile.piece === 'a') {
         this.waystone(tile.x - 1.02, tile.z + .33);
+      } else if (stage.level === 'temple-trail' && tile.piece === 'a' && tile.row === 0) {
+        this.tile({ ...tile, piece: '.' }, level, style, false);
       } else if (cellGate || forkArch) {
         this.tile({ ...tile, piece: '.' }, level, style, false);
         if (cellGate) this.cellGate = this.buildGate(tile);
@@ -775,9 +777,16 @@ export class LevelArt {
     for (const side of [-1, 1]) {
       this.model('column', x + side * 1.29, 0, z, .95, 2.4, .95, 0, 0xa49ca5);
       this.shape(box, x + side * 1.29, 2.92, z, .77, .20, .69, 0x76698a);
+      this.shape(box, x + side * 1.08, 1.41, z - .96, .28, 2.82, 1.86, 0x46444f);
     }
+    this.model('floor', x, .027, z - .37, .82, .75, 1.18, 0, 0x817782);
+    this.shape(box, x, 1.42, z - 1.87, 2.08, 2.84, .18, 0x1c2229);
+    this.shape(box, x, 2.83, z - .94, 2.44, .22, 2.04, 0x5a5362);
     this.shape(box, x, 3.13, z, 3.21, .28, .58, 0x857592);
     this.shape(box, x, 3.38, z, 3.52, .22, .76, 0xa397ad);
+    const light = new THREE.PointLight(0xb9a3df, 7, 3.8);
+    light.position.set(x, 1.77, z - .67);
+    this.object.add(light);
   }
 
   private templeInlay({ x, z }: Point): void {

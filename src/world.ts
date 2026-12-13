@@ -91,12 +91,17 @@ interface ImralArrival {
   latchHeard?: boolean;
 }
 
-interface GuardApproach {
+interface OpponentWalk {
   route: Point[];
   footstep: number;
 }
 
-interface GuardPursuit extends GuardApproach {
+interface TemplePassage {
+  threshold: Point;
+  resolve: (completed: boolean) => void;
+}
+
+interface GuardPursuit extends OpponentWalk {
   nextPath: number;
 }
 
@@ -128,8 +133,9 @@ export class World {
   private stage?: SceneStage;
   private opponent?: Actor;
   private companion?: Actor;
-  private guardApproach?: GuardApproach;
+  private opponentWalk?: OpponentWalk;
   private guardPursuit?: GuardPursuit;
+  private templePassage?: TemplePassage;
   private guildFarewell?: number;
   private duel?: Duel;
   private duelVictoryAt = 0;
@@ -167,7 +173,7 @@ export class World {
   }
   private get performing(): boolean {
     return Boolean(this.pickup || this.propAction || this.mapPickup || this.practiceCast || this.counterweightMoving
-      || this.guildFarewell !== undefined || this.duelVictoryAt > this.time);
+      || this.templePassage || this.guildFarewell !== undefined || this.duelVictoryAt > this.time);
   }
   get hasCellKey(): boolean { return this.stageId === 2 && this.keyInHand; }
 
@@ -209,12 +215,13 @@ export class World {
     this.finishPropAction(false);
     this.finishMapPickup(false);
     this.finishCast(false);
+    this.finishTemplePassage(false);
     const continueInPlace = keepPosition && this.stage?.level === stage.level;
     this.stage = stage;
     this.stageId = sceneId;
     this.interacted = completedEnding && Boolean(stage.endingAfterInteraction || stage.encounter?.kind === 'duel');
     this.arrival = undefined;
-    this.guardApproach = undefined;
+    this.opponentWalk = undefined;
     this.guardPursuit = undefined;
     this.guildFarewell = undefined;
     this.keyInHand = false;
@@ -290,11 +297,18 @@ export class World {
       const route = door && pathTo(this.level, door, post);
       if (door && route && !this.reduced.matches) {
         opponent.object.position.set(door.x + .44, 0, door.z);
-        this.guardApproach = { route: [door, ...route, post], footstep: this.time + .22 };
+        this.opponentWalk = { route: [door, ...route, post], footstep: this.time + .22 };
         this.events.sound('school-alarm');
       } else {
         opponent.object.position.set(post.x, 0, post.z);
       }
+    } else if (sceneId === 29) {
+      const mentor = await Actor.create('mage', true);
+      if (change !== this.change) { mentor.dispose(); return; }
+      const position = mentor.object.position.set(spawn.x - 1.72, 0, spawn.z + .38);
+      mentor.object.rotation.y = Math.atan2(focus.x - position.x, focus.z - position.z);
+      this.companion = mentor;
+      this.scene.add(mentor.object);
     } else if (sceneId === 37) {
       opponent.showBlades(false);
       const child = await Actor.create('player');
@@ -321,6 +335,7 @@ export class World {
       this.finishPropAction(true);
       this.finishMapPickup(true);
       this.finishCast(true);
+      this.finishTemplePassage(true);
       this.clearInput();
     }
   }
@@ -726,6 +741,42 @@ export class World {
     return this.startPropAction('door', 10, .45);
   }
 
+  followImralToTemple(): Promise<boolean> {
+    if (this.stageId !== 16 || !this.level || !this.opponent || this.performing || !this.shown || this.paused) return Promise.resolve(false);
+    const doorway = this.level.tiles.find(({ piece, row }) => piece === 'a' && row === 0);
+    if (!doorway) return Promise.resolve(false);
+    const threshold = { x: doorway.x + .34, z: doorway.z - .43 };
+    const guideThreshold = { x: doorway.x - .32, z: doorway.z - .45 };
+    const guideRoute = pathTo(this.level, this.opponent.object.position, guideThreshold);
+    if (!guideRoute || !canOccupy(this.level, threshold) || !canOccupy(this.level, guideThreshold)) return Promise.resolve(false);
+    this.clearInput();
+    if (!this.walkToMarker(threshold, thresholdRange + .12)) return Promise.resolve(false);
+    if (this.duel) {
+      this.duel = undefined;
+      this.player.reset();
+      this.opponent.reset();
+    }
+    this.opponentWalk = { route: [...guideRoute, guideThreshold], footstep: this.time + .21 };
+    return new Promise((resolve) => { this.templePassage = { threshold, resolve }; });
+  }
+
+  private finishTemplePassage(completed: boolean): void {
+    const passage = this.templePassage;
+    if (!passage) return;
+    this.templePassage = undefined;
+    this.opponentWalk = undefined;
+    this.stopWalking();
+    this.opponent?.animate('idle');
+    passage.resolve(completed);
+  }
+
+  private updateTemplePassage(): void {
+    if (!this.templePassage) return;
+    const arrived = distance(this.player.object.position, this.templePassage.threshold) <= thresholdRange;
+    if (arrived && !this.opponentWalk) this.finishTemplePassage(true);
+    else if (!arrived && !this.route.length) this.finishTemplePassage(false);
+  }
+
   private startPropAction(kind: PropAction['kind'], scene: number, range: number): Promise<boolean> {
     const point = this.encounterPoint();
     if (this.stageId !== scene || !point || this.performing || !this.shown || this.paused) return Promise.resolve(false);
@@ -854,33 +905,33 @@ export class World {
     }
   }
 
-  private updateGuardApproach(delta: number): void {
-    const guard = this.opponent;
-    const approach = this.guardApproach;
-    if (!guard || !approach) return;
-    const p = guard.object.position;
-    const waypoint = approach.route[0];
+  private updateOpponentWalk(delta: number): void {
+    const actor = this.opponent;
+    const walk = this.opponentWalk;
+    if (!actor || !walk) return;
+    const position = actor.object.position;
+    const waypoint = walk.route[0];
     if (!waypoint) {
       const player = this.player.object.position;
-      guard.object.rotation.y = Math.atan2(player.x - p.x, player.z - p.z);
-      guard.animate('idle');
-      this.guardApproach = undefined;
+      actor.object.rotation.y = Math.atan2(player.x - position.x, player.z - position.z);
+      actor.animate('idle');
+      this.opponentWalk = undefined;
       return;
     }
-    const distanceLeft = distance(p, waypoint);
+    const distanceLeft = distance(position, waypoint);
     if (distanceLeft <= 2.65 * delta) {
-      p.set(waypoint.x, 0, waypoint.z);
-      approach.route.shift();
+      position.set(waypoint.x, 0, waypoint.z);
+      walk.route.shift();
     } else {
       const fraction = 2.65 * delta / distanceLeft;
-      guard.object.rotation.y = Math.atan2(waypoint.x - p.x, waypoint.z - p.z);
-      p.x += (waypoint.x - p.x) * fraction;
-      p.z += (waypoint.z - p.z) * fraction;
+      actor.object.rotation.y = Math.atan2(waypoint.x - position.x, waypoint.z - position.z);
+      position.x += (waypoint.x - position.x) * fraction;
+      position.z += (waypoint.z - position.z) * fraction;
     }
-    guard.animate('walk');
-    if (this.time >= approach.footstep) {
-      this.events.sound('stone-step');
-      approach.footstep = this.time + .38;
+    actor.animate('walk');
+    if (this.time >= walk.footstep) {
+      this.events.sound(this.art?.outdoors ? 'earth-step' : 'stone-step');
+      walk.footstep = this.time + .38;
     }
   }
 
@@ -1171,9 +1222,10 @@ export class World {
     for (let i = 0; i < steps; i++) {
       this.time += step;
       this.updateArrival();
-      this.updateGuardApproach(step);
+      this.updateOpponentWalk(step);
       this.updateGuildFarewell();
       this.updatePlayer(step);
+      this.updateTemplePassage();
       this.updateGuardPursuit(step);
       this.updateDuel(step);
       this.player.update(step);
@@ -1193,7 +1245,7 @@ export class World {
     }
     const active = Boolean(this.duel && !isFinished(this.duel));
     const danger = this.duel && isTelegraphing(this.duel, this.time) ? incomingAttack(this.duel) : undefined;
-    const marker = !this.leftCell && this.guildFarewell === undefined && Boolean(this.hasCellKey || this.counterweightTarget()
+    const marker = !this.leftCell && !this.templePassage && this.guildFarewell === undefined && Boolean(this.hasCellKey || this.counterweightTarget()
       || (this.stage?.encounter && this.stage.encounter.kind !== 'spell' && !this.interacted && (!this.duel || active)));
     this.art.setFocus(this.encounterPoint() ?? this.level.focus);
     if (this.opponent) {
@@ -1214,6 +1266,7 @@ export class World {
     this.finishPropAction(false);
     this.finishMapPickup(false);
     this.finishCast(false);
+    this.finishTemplePassage(false);
     this.resize.disconnect();
     this.renderer.domElement.removeEventListener('webglcontextlost', this.contextLost);
     this.renderer.setAnimationLoop(null);

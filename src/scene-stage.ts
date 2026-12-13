@@ -55,6 +55,7 @@ export const adventureChoices: Readonly<Partial<Record<number, readonly string[]
   10: ['Choose the left door', 'Surrender'],
   11: ['Use the strange device', 'Slip away'],
   12: ['Read the book', 'Follow Imral'],
+  16: ['Go in with Imral', 'Turn on Imral'],
   21: ['Pocket the map', 'Leave the map behind'],
   25: ['Head for the village', 'Steal a guard’s uniform'],
 };

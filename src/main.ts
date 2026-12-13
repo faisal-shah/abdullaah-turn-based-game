@@ -213,6 +213,10 @@ function select(index: number): void {
     animateChoice(next, 'Opening the journal…', world.readJournal());
     return;
   }
+  if (scene.id === 16 && index === 0 && world && !reading()) {
+    animateChoice(next, 'Following Imral…', world.followImralToTemple());
+    return;
+  }
   if (scene.id === 21 && index === 0 && world && !reading()) {
     animateChoice(next, 'Taking the map…', world.takeMap());
     return;

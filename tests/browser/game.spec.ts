@@ -162,6 +162,16 @@ test('pushes open the castle door and walks through before the next scene', asyn
   await expect(page.getByRole('heading', { name: 'The left door', exact: true })).toBeVisible();
 });
 
+test('walks through the temple gate behind Imral before meeting the challenger', async ({ page }) => {
+  await open(page, '?scene=16');
+  await page.getByRole('button', { name: 'Go in with Imral', exact: true }).click();
+  await expect(page.getByText('Following Imral…', { exact: true })).toBeVisible();
+  await expect(page.locator('#scene-index')).toHaveText('Scene 16');
+  await expect(page.getByRole('heading', { name: 'Going in', exact: true })).toBeVisible();
+  await page.waitForFunction(() => window.__ready);
+  await expect(page.locator('#objective')).toHaveText('Face the temple challenger');
+});
+
 test('takes the map from the corpse room with the interact key', async ({ page }) => {
   await open(page, '?scene=21');
   await page.keyboard.press('KeyE');
