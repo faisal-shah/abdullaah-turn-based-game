@@ -49,7 +49,9 @@ function contactShadow(): THREE.CanvasTexture {
   return shadowTexture = new THREE.CanvasTexture(canvas);
 }
 
-function travelerCloth(original: THREE.Texture): THREE.CanvasTexture | undefined {
+type ClothPalette = 'traveler' | 'imral-hood' | 'imral-cape';
+
+function recolorCloth(original: THREE.Texture, palette: ClothPalette): THREE.CanvasTexture | undefined {
   const image = original.image as HTMLImageElement | ImageBitmap | undefined;
   if (!image?.width || !image.height) return undefined;
   const canvas = document.createElement('canvas');
@@ -63,10 +65,28 @@ function travelerCloth(original: THREE.Texture): THREE.CanvasTexture | undefined
     const red = pixels.data[index];
     const green = pixels.data[index + 1];
     const blue = pixels.data[index + 2];
-    const cloth = THREE.MathUtils.smoothstep(Math.min(green - red, green - blue + 12), 13, 37);
-    pixels.data[index] = THREE.MathUtils.lerp(red, green * 1.12 + red * .24, cloth);
-    pixels.data[index + 1] = THREE.MathUtils.lerp(green, green * .49 + red * .12, cloth);
-    pixels.data[index + 2] = THREE.MathUtils.lerp(blue, blue * .76 + red * .13, cloth);
+    const cloth = palette === 'imral-cape'
+      ? THREE.MathUtils.smoothstep(Math.min(red - green, blue - green + 28), 22, 58)
+      : THREE.MathUtils.smoothstep(Math.min(green - red, green - blue + 12), 13, 37);
+    let tintedRed: number;
+    let tintedGreen: number;
+    let tintedBlue: number;
+    if (palette === 'imral-hood') {
+      tintedRed = green * .61 + red * .19;
+      tintedGreen = green * .34 + blue * .15;
+      tintedBlue = green * .85 + blue * .17;
+    } else if (palette === 'imral-cape') {
+      tintedRed = red * .34 + blue * .19;
+      tintedGreen = red * .47 + green * .18;
+      tintedBlue = red * .75 + blue * .22;
+    } else {
+      tintedRed = green * 1.12 + red * .24;
+      tintedGreen = green * .49 + red * .12;
+      tintedBlue = blue * .76 + red * .13;
+    }
+    pixels.data[index] = THREE.MathUtils.lerp(red, tintedRed, cloth);
+    pixels.data[index + 1] = THREE.MathUtils.lerp(green, tintedGreen, cloth);
+    pixels.data[index + 2] = THREE.MathUtils.lerp(blue, tintedBlue, cloth);
   }
   context.putImageData(pixels, 0, 0);
   const texture = new THREE.CanvasTexture(canvas);
@@ -146,13 +166,27 @@ export class Actor {
     replacement.bind(head.skeleton, head.bindMatrix);
     if (hood.material instanceof THREE.MeshStandardMaterial) {
       const cloth = hood.material.clone();
-      cloth.color.setHex(0xa6a0ae);
+      const texture = cloth.map && recolorCloth(cloth.map, 'imral-hood');
+      if (texture) {
+        cloth.map = texture;
+        this.additions.push(texture);
+      } else cloth.color.setHex(0xa6a0ae);
       replacement.material = cloth;
       this.additions.push(cloth);
     }
     head.parent.add(replacement);
     head.removeFromParent();
     this.figure.getObjectByName('Mage_Hat')?.removeFromParent();
+    const cape = this.figure.getObjectByName('Mage_Cape');
+    if (cape instanceof THREE.Mesh && cape.material instanceof THREE.MeshStandardMaterial && cape.material.map) {
+      const texture = recolorCloth(cape.material.map, 'imral-cape');
+      if (texture) {
+        const material = cape.material.clone();
+        material.map = texture;
+        cape.material = material;
+        this.additions.push(texture, material);
+      }
+    }
 
     const lens = new THREE.SphereGeometry(1, 12, 8);
     const leather = new THREE.MeshLambertMaterial({ color: 0x2b2624 });
@@ -161,7 +195,18 @@ export class Actor {
     eyePatch.scale.set(.158, .113, .056);
     eyePatch.rotation.z = -.14;
     bone.add(eyePatch);
-    this.additions.push(lens, leather);
+    const band = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-.43, .46, .28), new THREE.Vector3(-.30, .42, .47), new THREE.Vector3(-.16, .39, .53),
+      new THREE.Vector3(.075, .49, .53), new THREE.Vector3(.31, .55, .38),
+    ]);
+    const strap = new THREE.TubeGeometry(band, 19, .021, 6);
+    bone.add(new THREE.Mesh(strap, leather));
+    const brass = new THREE.MeshLambertMaterial({ color: 0xaf885b });
+    const rivet = new THREE.Mesh(lens, brass);
+    rivet.position.set(-.255, .416, .551);
+    rivet.scale.setScalar(.025);
+    bone.add(rivet);
+    this.additions.push(lens, leather, strap, brass);
   }
 
   showBlades(visible: boolean): void {
@@ -178,7 +223,7 @@ export class Actor {
       const original = part.material.map;
       if (!original) return;
       if (!cloth.has(original)) {
-        const texture = travelerCloth(original);
+        const texture = recolorCloth(original, 'traveler');
         cloth.set(original, texture);
         if (texture) this.additions.push(texture);
       }

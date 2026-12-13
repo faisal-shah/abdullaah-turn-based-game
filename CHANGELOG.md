@@ -65,6 +65,8 @@
   pull back to walk.
 - Let players who know Combustion melt the frost seal at the corridor fork
   and open the library passage.
+- Gave Imral a plum hood, an indigo cloak and a leather eyepatch strap with
+  a brass fastening.
 - Added deeper mountain scenery, layered skies and a wider outdoor camera.
 - Added clickable world markers and removed overlapping equipment from
   character models.
