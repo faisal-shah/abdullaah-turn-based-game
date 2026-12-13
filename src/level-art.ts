@@ -41,6 +41,7 @@ function matrix(x: number, y: number, z: number, sx: number, sy: number, sz: num
 interface Torch { flame: THREE.Mesh; light?: THREE.PointLight; seed: number; size: number }
 interface Gate { opening: Point; door: THREE.Group; light: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> }
 interface SpellBolt { root: THREE.Group; light: THREE.MeshBasicMaterial; trail: THREE.MeshBasicMaterial }
+interface FallingStone { block: THREE.Mesh; start: THREE.Vector3; rest: THREE.Vector3; turn: number; delay: number }
 let glowTexture: THREE.CanvasTexture | undefined;
 
 function firelightTexture(): THREE.CanvasTexture {
@@ -94,6 +95,10 @@ export class LevelArt {
   private crateScorched = false;
   private readonly spellBolt?: SpellBolt;
   private readonly ward?: { rings: THREE.Group; glow: THREE.MeshBasicMaterial };
+  private rubble?: {
+    pillars: readonly Point[]; stones: FallingStone[];
+    dust: THREE.Points<THREE.BufferGeometry, THREE.PointsMaterial>;
+  };
   private kind?: 'fire' | 'ripples' | 'souls';
   private castAt = -Infinity;
   private castUntil = Infinity;
@@ -129,6 +134,8 @@ export class LevelArt {
         this.waystone(tile.x - 1.02, tile.z + .33);
       } else if (stage.level === 'temple-trail' && tile.piece === 'a' && tile.row === 0) {
         this.tile({ ...tile, piece: '.' }, level, style, false);
+      } else if (stage.level === 'throne-hall' && tile.piece === 'c' && tile.row > 0) {
+        this.tile({ ...tile, piece: '.' }, level, style, false);
       } else if (cellGate || forkArch) {
         this.tile({ ...tile, piece: '.' }, level, style, false);
         if (cellGate) this.cellGate = this.buildGate(tile);
@@ -150,7 +157,8 @@ export class LevelArt {
     if (stage.level === 'guild-tower') this.canopy(0, -4.8);
     if (stage.level === 'arena') this.arena(level.focus);
     if (stage.level === 'village') this.villageEntrance(0, 2.45);
-    if (stage.level === 'keep') this.hangKeepBanners(-level.depth / 2 + 1.67);
+    if (level.theme === 'keep') this.hangKeepBanners(-level.depth / 2 + 1.67);
+    if (stage.level === 'throne-hall') this.prepareRubble(level.tiles.filter((tile) => tile.piece === 'c' && tile.row > 0));
     if (level.theme === 'library') {
       this.trolley(-2.45, .78);
       if (sceneId === 23) this.animateTrolley(1, 1);
@@ -201,10 +209,7 @@ export class LevelArt {
       this.ward = { rings, glow };
     }
     if (sceneId === 43) this.cookie = this.buildCookie();
-    if (stage.effect === 'summon') {
-      this.summoning(level.focus);
-      if (sceneId !== 43) this.spell('ripples', level.focus);
-    }
+    if (stage.effect === 'summon') this.summoning(level.focus);
     if (stage.effect === 'ripples' || stage.effect === 'loop') this.spell('ripples', level.focus);
     if (stage.effect === 'fire') this.spell('fire', level.focus);
     if (stage.effect === 'souls') this.spell('souls', level.theme === 'keep' ? { x: 2, z: -4 } : level.focus);
@@ -697,6 +702,70 @@ export class LevelArt {
     const light = new THREE.PointLight(0x76e3b5, 14, 6);
     light.position.set(x, 1.23, z);
     this.object.add(light);
+  }
+
+  private prepareRubble(pillars: readonly Point[]): void {
+    const limestone = [0x536762, 0x687974, 0x60726a, 0x50645e].map((color) => new THREE.MeshLambertMaterial({ color }));
+    const stones: FallingStone[] = [];
+    for (const [column, { x, z }] of pillars.entries()) {
+      for (let i = 0; i < limestone.length; i++) {
+        const material = limestone[i];
+        const block = new THREE.Mesh(i === 0 ? box : cylinder, material);
+        const height = [.34, .87, .87, .37][i];
+        const radius = i === 1 || i === 2 ? .35 : .47;
+        const start = new THREE.Vector3(x, [.17, .78, 1.65, 2.27][i], z);
+        const angle = column * 1.42 + i * 2.17;
+        const spread = i === 0 ? 0 : .31 + i * .19;
+        const rest = new THREE.Vector3(x + Math.cos(angle) * spread, i === 0 ? .16 : .28 + i * .022, z + Math.sin(angle) * spread);
+        block.position.copy(start);
+        block.scale.set(i === 0 ? .99 : radius, height, i === 0 ? .99 : radius);
+        this.object.add(block);
+        stones.push({ block, start, rest, turn: i === 0 ? 0 : angle, delay: .56 + column * .08 + i * .034 });
+      }
+    }
+    const geometry = new THREE.BufferGeometry();
+    geometry.setAttribute('position', new THREE.BufferAttribute(new Float32Array(pillars.length * 14 * 3), 3));
+    const canvas = document.createElement('canvas');
+    canvas.width = canvas.height = 64;
+    const drawing = canvas.getContext('2d')!;
+    const haze = drawing.createRadialGradient(32, 32, 1, 32, 32, 31);
+    haze.addColorStop(0, '#ffffffb8');
+    haze.addColorStop(.38, '#ffffff62');
+    haze.addColorStop(1, '#ffffff00');
+    drawing.fillStyle = haze;
+    drawing.fillRect(0, 0, 64, 64);
+    const texture = new THREE.CanvasTexture(canvas);
+    const material = new THREE.PointsMaterial({ color: 0xc6c0b1, size: .78, map: texture, transparent: true, depthWrite: false });
+    const dust = new THREE.Points(geometry, material);
+    dust.frustumCulled = false;
+    dust.visible = false;
+    this.object.add(dust);
+    this.resources.push(...limestone, geometry, material, texture);
+    this.rubble = { pillars, stones, dust };
+  }
+
+  animateRubble(elapsed: number, reducedMotion: boolean): void {
+    if (!this.rubble) return;
+    for (const { block, start, rest, turn, delay } of this.rubble.stones) {
+      const fall = THREE.MathUtils.clamp((elapsed - delay) / .66, 0, 1);
+      block.position.lerpVectors(start, rest, fall * fall);
+      if (!reducedMotion && fall < 1) block.position.x += Math.sin(elapsed * 49 + turn) * Math.sin(Math.PI * fall) * .044;
+      block.rotation.set(Math.sin(turn) * fall * 1.34, turn * fall * .4, Math.cos(turn) * fall * (turn === 0 ? 0 : 1.39));
+    }
+    const { dust, pillars } = this.rubble;
+    const fade = THREE.MathUtils.smoothstep(elapsed, .76, 1.28) * (1 - THREE.MathUtils.smoothstep(elapsed, 1.64, 2.35));
+    dust.visible = fade > 0;
+    dust.material.opacity = .63 * fade;
+    if (!dust.visible) return;
+    const points = dust.geometry.getAttribute('position');
+    pillars.forEach(({ x, z }, column) => {
+      for (let i = 0; i < 14; i++) {
+        const angle = i * 2.399 + column * 1.17;
+        const reach = (.18 + i % 5 * .12) * (1 + Math.max(0, elapsed - .7));
+        points.setXYZ(column * 14 + i, x + Math.cos(angle) * reach, .14 + (i % 9) * reach * .16, z + Math.sin(angle) * reach);
+      }
+    });
+    points.needsUpdate = true;
   }
 
   private hangKeepBanners(z: number): void {

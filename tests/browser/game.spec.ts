@@ -265,6 +265,32 @@ test('places the summoning cookie and waits for the twins before the ending', as
   await expect(page.locator('#scene-index')).toHaveText('The End · Scene 43');
 });
 
+test('casts Rubble with a rumble and waits for the pillars before the ending', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.addInitScript(() => {
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (...args) {
+      start.apply(this, args);
+      if ((args[2] ?? 0) > 1) document.documentElement.dataset.rumblePlayed = 'true';
+    };
+  });
+  await open(page, '?scene=47');
+  await page.getByRole('button', { name: 'Settings' }).click();
+  await page.getByRole('button', { name: 'Off', exact: true }).click();
+  await page.getByRole('button', { name: 'Close', exact: true }).click();
+  const actions = page.locator('#actions');
+  await actions.getByRole('button', { name: 'Walk to the marker', exact: true }).click();
+  await actions.getByRole('button', { name: 'Cast Rubble!', exact: true }).click();
+  await expect(page.getByText('Casting Rubble…', { exact: true })).toBeVisible();
+  await expect(page.getByText('The pillars are falling…', { exact: true })).toBeVisible();
+  await expect(page.locator('#scene-index')).toHaveText('Scene 47');
+  await expect(page.locator('html')).toHaveAttribute('data-rumble-played', 'true');
+  await expect(page.getByText('The dust settles. The throne room falls silent.', { exact: true })).toBeVisible();
+  await expect(page.locator('#scene-index')).toHaveText('The End · Scene 47');
+  expect(errors).toEqual([]);
+});
+
 test('clicks to walk and plays footsteps with sound effects enabled', async ({ page }) => {
   await page.addInitScript(() => {
     const createOscillator = AudioContext.prototype.createOscillator;

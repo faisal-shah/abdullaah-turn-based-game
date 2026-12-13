@@ -1,6 +1,6 @@
 export type Sound =
   | 'choice' | 'interact' | 'keys' | 'door' | 'lever' | 'paper' | 'cookie-tap'
-  | 'fire' | 'ripples' | 'spell-release' | 'school-alarm' | 'guild-echo'
+  | 'fire' | 'ripples' | 'spell-release' | 'school-alarm' | 'guild-echo' | 'rubble'
   | 'strike' | 'parry' | 'hit' | 'finish' | 'dodge' | 'windup' | 'cleave' | 'ward'
   | 'stone-step' | 'earth-step' | 'armor-step';
 type Sweep = [from: number, to: number, volume: number, waveform: OscillatorType];
@@ -20,6 +20,7 @@ const effects: Record<Sound, Effect> = {
   'spell-release': { duration: .22, sweep: [490, 208, .056, 'sine'], noise: [780, .069, 1.15] },
   'school-alarm': { duration: .78, sweep: [508, 475, .065, 'triangle'], noise: [1760, .052, .8] },
   'guild-echo': { duration: .88, sweep: [318, 165, .071, 'sine'], noise: [1120, .082, .65] },
+  rubble: { duration: 1.05, sweep: [93, 28, .07, 'triangle'], noise: [245, .21, .64] },
   strike: { duration: .15, sweep: [156, 69, .055, 'triangle'], noise: [1530, .13, .8] },
   parry: { duration: .23, sweep: [840, 650, .10, 'triangle'], noise: [2130, .16, 2.4] },
   hit: { duration: .23, sweep: [85, 38, .097, 'sine'], noise: [317, .21, .88] },
@@ -105,8 +106,9 @@ export class GameAudio {
       oscillator.stop(now + duration + .01);
     }
     if (noise) {
-      if (!this.noiseBuffer) {
-        this.noiseBuffer = audio.createBuffer(1, audio.sampleRate, audio.sampleRate);
+      if (!this.noiseBuffer || this.noiseBuffer.duration < duration) {
+        const frames = Math.ceil(audio.sampleRate * Math.max(1, duration));
+        this.noiseBuffer = audio.createBuffer(1, frames, audio.sampleRate);
         const values = this.noiseBuffer.getChannelData(0);
         for (let i = 0; i < values.length; i++) values[i] = Math.random() * 2 - 1;
       }
@@ -118,7 +120,8 @@ export class GameAudio {
       filter.Q.value = bandwidth;
       source.buffer = this.noiseBuffer;
       source.connect(filter).connect(this.envelope(audio, level, duration));
-      source.start(now, Math.random() * (1 - duration), duration);
+      const offset = Math.random() * Math.max(0, this.noiseBuffer.duration - duration);
+      source.start(now, offset, duration);
     }
   }
 

@@ -67,6 +67,10 @@
     "name": "The Black Keep", "theme": "keep",
     "map": ["#c##a##c#", "#t...v.t#", "#c.....c#", "a...!...a", "#c.....c#", "#...@...#", "#########"]
   },
+  "throne-hall": {
+    "name": "The Warlord’s throne room", "theme": "keep",
+    "map": ["#c##a##c#", "#t...v.t#", "#..c.c..#", "a...!...a", "#..c.c..#", "#...@...#", "#########"]
+  },
   "enemy-castle": {
     "name": "The enemy castle", "theme": "enemy",
     "map": ["#f##a##f#", "#t..u..t#", "#..c.c..#", "a...!...a", "#b.....b#", "#...@...#", "#########"]

@@ -57,6 +57,8 @@
   away over the course of the step.
 - Let players place the summoning circle's cookie and watch the twins arrive
   before the ending appears.
+- Made Rubble a playable spell in the throne room, with falling columns,
+  drifting dust and a low rumble before the ending.
 - Added deeper mountain scenery, layered skies and a wider outdoor camera.
 - Added clickable world markers and removed overlapping equipment from
   character models.

@@ -143,7 +143,13 @@ export const stages: Record<number, SceneStage> = {
   44: { level: 'enemy-castle', character: 'guard', encounter: duel('Duel the general', true, ['cut', 'cleave', 'cut']) },
   45: { level: 'enemy-castle', character: 'guard', fatal: true },
   46: { level: 'keep', character: 'guard', encounter: duel('Duel the Warlord', false, ['cleave', 'cut', 'cleave']) },
-  47: { level: 'keep', character: 'mage', effect: 'summon' },
+  47: {
+    level: 'throne-hall', character: 'guard', endingAfterInteraction: true,
+    encounter: {
+      kind: 'interact', label: 'Cast Rubble!', result: 'The dust settles. The throne room falls silent.',
+      point: { x: 0, z: 1.1 }, range: 1.2,
+    },
+  },
   48: {
     level: 'wilds', location: 'The road to the Black Keep', character: 'hooded',
     encounter: {

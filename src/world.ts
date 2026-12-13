@@ -113,6 +113,12 @@ interface CookieOffering {
   landed: boolean;
 }
 
+interface RubbleCast {
+  started: number;
+  sounded: boolean;
+  fallen: boolean;
+}
+
 interface GuardPursuit extends OpponentWalk {
   nextPath: number;
 }
@@ -150,6 +156,7 @@ export class World {
   private templePassage?: TemplePassage;
   private guildFarewell?: number;
   private cookieOffering?: CookieOffering;
+  private rubbleCast?: RubbleCast;
   private duel?: Duel;
   private dodgeStep?: DodgeStep;
   private duelVictoryAt = 0;
@@ -187,7 +194,7 @@ export class World {
   }
   private get performing(): boolean {
     return Boolean(this.pickup || this.propAction || this.mapPickup || this.practiceCast || this.counterweightMoving
-      || this.templePassage || this.cookieOffering || this.guildFarewell !== undefined || this.duelVictoryAt > this.time);
+      || this.templePassage || this.cookieOffering || this.rubbleCast || this.guildFarewell !== undefined || this.duelVictoryAt > this.time);
   }
   get hasCellKey(): boolean { return this.stageId === 2 && this.keyInHand; }
 
@@ -239,6 +246,7 @@ export class World {
     this.guardPursuit = undefined;
     this.guildFarewell = undefined;
     this.cookieOffering = undefined;
+    this.rubbleCast = undefined;
     this.keyInHand = false;
     this.gateUnlocked = this.leftCell = false;
     this.passedThroughExit = false;
@@ -261,6 +269,7 @@ export class World {
     this.companion = undefined;
     this.level = loadLevel(stage.level);
     this.art = new LevelArt(this.level, stage, sceneId);
+    if (sceneId === 47 && completedEnding) this.art.animateRubble(2.52, true);
     this.scene.add(this.art.object);
     this.scene.background = this.art.background;
     this.scene.fog = new THREE.FogExp2(this.art.background, this.art.outdoors ? .023 : .046);
@@ -295,8 +304,8 @@ export class World {
     if (stage.character === 'skeleton' && [12, 21, 25].includes(sceneId)) opponent.poseFallen();
     if (sceneId === 31 || sceneId === 40) opponent.style('ghost');
     if (sceneId === 36) opponent.style('demon');
-    if (sceneId === 42 || sceneId === 46) opponent.style('warden');
-    if (completedEnding && stage.encounter?.kind === 'duel') opponent.poseFallen();
+    if ([42, 46, 47].includes(sceneId)) opponent.style('warden');
+    if (completedEnding && (stage.encounter?.kind === 'duel' || sceneId === 47)) opponent.poseFallen();
     if (sceneId === 31 && completedEnding) opponent.object.visible = false;
     if (sceneId === 48) opponent.dressTraveler();
     this.opponent = opponent;
@@ -539,6 +548,14 @@ export class World {
         this.clearInput();
         this.cookieOffering = { started: this.time, landed: false };
         this.player.animate('pickup', true);
+        this.publish();
+        return;
+      }
+      if (this.stageId === 47) {
+        if (!this.opponent) return;
+        this.clearInput();
+        this.rubbleCast = { started: this.time, sounded: false, fallen: false };
+        this.player.animate('spell', true);
         this.publish();
         return;
       }
@@ -1021,6 +1038,26 @@ export class World {
     }
   }
 
+  private updateRubbleCast(): void {
+    const cast = this.rubbleCast;
+    if (!cast || !this.art || !this.level || !this.opponent) return;
+    const elapsed = this.time - cast.started;
+    this.art.animateRubble(elapsed, this.reduced.matches);
+    if (!cast.sounded && elapsed >= .48) {
+      cast.sounded = true;
+      this.art.spell('ripples', this.level.focus, this.time, 1.36);
+      this.events.sound('rubble');
+    }
+    if (!cast.fallen && elapsed >= 1.11) {
+      cast.fallen = true;
+      this.opponent.animate('fall', true);
+    }
+    if (elapsed >= 2.52) {
+      this.rubbleCast = undefined;
+      this.interacted = true;
+    }
+  }
+
   private updateGuardPursuit(delta: number): void {
     const pursuit = this.guardPursuit;
     const guard = this.opponent;
@@ -1114,6 +1151,8 @@ export class World {
       status = { mode: 'event', label: 'The envoy scatters into the wind…' };
     } else if (this.cookieOffering) {
       status = { mode: 'event', label: this.cookieOffering.landed ? 'The twins are arriving…' : 'Placing the cookie…' };
+    } else if (this.rubbleCast) {
+      status = { mode: 'event', label: this.rubbleCast.sounded ? 'The pillars are falling…' : 'Casting Rubble…' };
     } else if (this.hasCellKey && this.art?.cellExit) {
       status = {
         mode: this.encounterDistance() <= (this.gateUnlocked ? exitRange : gateRange) ? 'near' : 'away',
@@ -1227,7 +1266,7 @@ export class World {
     }
     if (this.time < this.wakingUntil || (this.pickup && this.pickup.phase !== 'approach')
       || (this.propAction?.started !== undefined && !this.propAction.crossing) || this.mapPickup?.started !== undefined || this.practiceCast
-      || this.counterweightMoving || this.cookieOffering || this.guildFarewell !== undefined) return;
+      || this.counterweightMoving || this.cookieOffering || this.rubbleCast || this.guildFarewell !== undefined) return;
     const x = Number(this.keys.has('KeyD') || this.keys.has('ArrowRight')) - Number(this.keys.has('KeyA') || this.keys.has('ArrowLeft'));
     const z = Number(this.keys.has('KeyS') || this.keys.has('ArrowDown')) - Number(this.keys.has('KeyW') || this.keys.has('ArrowUp'));
     const player = this.player.object;
@@ -1315,6 +1354,7 @@ export class World {
       this.updateDuel(step);
       this.player.update(step);
       this.updateCookieOffering();
+      this.updateRubbleCast();
       this.updatePickup();
       this.updatePropAction();
       this.updateMapPickup();
@@ -1331,7 +1371,7 @@ export class World {
     }
     const active = Boolean(this.duel && !isFinished(this.duel));
     const danger = this.duel && isTelegraphing(this.duel, this.time) ? incomingAttack(this.duel) : undefined;
-    const marker = !this.leftCell && !this.templePassage && !this.cookieOffering && this.guildFarewell === undefined && Boolean(this.hasCellKey || this.counterweightTarget()
+    const marker = !this.leftCell && !this.templePassage && !this.cookieOffering && !this.rubbleCast && this.guildFarewell === undefined && Boolean(this.hasCellKey || this.counterweightTarget()
       || (this.stage?.encounter && this.stage.encounter.kind !== 'spell' && !this.interacted && (!this.duel || active)));
     this.art.setFocus(this.encounterPoint() ?? this.level.focus);
     if (this.opponent) {
