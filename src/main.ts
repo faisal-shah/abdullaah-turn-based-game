@@ -413,7 +413,9 @@ function enterWorld(): void {
 
 function renderProse(): void {
   const scene = sceneOf(progress);
-  const endingQuote = !reading() && stages[scene.id].fatal ? scene.blocks.find((block) => block.attribution) : undefined;
+  const endingQuote = !reading() && stages[scene.id].fatal && scene.id !== 40
+    ? scene.blocks.find((block) => block.attribution)
+    : undefined;
   prose.replaceChildren(...scene.blocks.filter((block) => block !== endingQuote).map(renderBlock));
   stageQuote.hidden = endingQuote === undefined;
   stageQuote.replaceChildren(...(endingQuote ? [renderBlock(endingQuote)] : []));
@@ -483,6 +485,7 @@ function renderScene(focus: boolean): void {
   displayedStage = 0;
   world?.clearInput();
   game.classList.toggle('fatal', Boolean(stage.fatal));
+  game.dataset.scene = String(scene.id);
   element('location').textContent = stage.location ?? loadLevel(stage.level).name;
   applyView();
   scroll.scrollTop = 0;

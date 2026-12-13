@@ -74,6 +74,7 @@ button:disabled { cursor: default; opacity: .55; }
   background: radial-gradient(ellipse at 50% 42%, transparent 40%, #0a0e0d66 100%), linear-gradient(0deg, #090c0bcf, transparent 32%), linear-gradient(180deg, #0c100e61, transparent 19%);
 }
 .fatal .stage-shade { background: radial-gradient(ellipse at 48% 41%, #0b0c0b83 12%, #0b0c0bea 93%); }
+.game[data-scene="40"] .stage-shade { background: radial-gradient(ellipse at 48% 30%, transparent 24%, #0b10216f 92%), linear-gradient(0deg, #070b17b8, transparent 38%); }
 .scene-curtain { z-index: 2; background: #0a0d0b; opacity: 0; pointer-events: none; transition: opacity .36s ease; }
 .traveling .scene-curtain { opacity: 1; transition-duration: .22s; pointer-events: auto; }
 .stage-quote { position: absolute; inset: 0 0 14%; display: grid; place-items: center; padding: 48px 11%; pointer-events: none; }

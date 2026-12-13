@@ -59,6 +59,8 @@
   before the ending appears.
 - Made Rubble a playable spell in the throne room, with falling columns,
   drifting dust and a low rumble before the ending.
+- Gave the tombs of Alden a moonlit sky, drifting ground mist and lanterns
+  among the graves.
 - Added deeper mountain scenery, layered skies and a wider outdoor camera.
 - Added clickable world markers and removed overlapping equipment from
   character models.

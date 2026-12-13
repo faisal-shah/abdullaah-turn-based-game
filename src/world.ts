@@ -1218,7 +1218,8 @@ export class World {
       ?? (this.pickup?.phase === 'unlock' ? this.art?.cellExit : undefined) ?? this.level.focus;
     this.nextTarget.set(p.x * .62 + focus.x * .27, targetHeight, p.z * .62 + focus.z * .27);
     this.target.lerp(this.nextTarget, fraction);
-    const scale = 1 + Math.max(0, 1 - this.camera.aspect) * .68;
+    const portraitScale = this.stageId === 40 ? 1.52 : .68;
+    const scale = 1 + Math.max(0, 1 - this.camera.aspect) * portraitScale;
     this.camera.position.copy(this.target).addScaledVector(cameraOffset, scale);
     if (this.art?.outdoors) this.camera.position.y = this.target.y + (this.stageId === 48 ? 3.45 : 4.25) * scale;
     this.closeCamera.copy(this.target).addScaledVector(this.stageId === 11 ? leverOffset : pickupOffset, scale);

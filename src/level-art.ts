@@ -76,6 +76,7 @@ export class LevelArt {
   private readonly exits: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>[] = [];
   private readonly pennants: THREE.Mesh[] = [];
   private readonly keepBanners: THREE.PlaneGeometry[] = [];
+  private readonly groundMist: THREE.ShaderMaterial[] = [];
   private readonly chimneyPuffs: { mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; x: number; z: number; phase: number }[] = [];
   private journalCover?: THREE.Group;
   private readonly key?: THREE.Group;
@@ -110,8 +111,8 @@ export class LevelArt {
     this.outdoors = Boolean(style.outdoors);
     this.focus = level.focus;
     this.magicBase = new THREE.Vector3(level.focus.x + 1.12, .07, level.focus.z + .45);
-    this.background = new THREE.Color(sceneId === 48 ? 0x927780 : style.background);
-    this.light = new THREE.Color(sceneId === 48 ? 0xdac6f0 : style.light);
+    this.background = new THREE.Color(sceneId === 48 ? 0x927780 : sceneId === 40 ? 0x657189 : style.background);
+    this.light = new THREE.Color(sceneId === 48 ? 0xdac6f0 : sceneId === 40 ? 0xbecbe8 : style.light);
     if (style.outdoors) {
       for (const layer of landscape(level, sceneId)) {
         this.object.add(layer);
@@ -157,6 +158,11 @@ export class LevelArt {
     if (stage.level === 'guild-tower') this.canopy(0, -4.8);
     if (stage.level === 'arena') this.arena(level.focus);
     if (stage.level === 'village') this.villageEntrance(0, 2.45);
+    if (sceneId === 40) {
+      this.addGroundMist(level);
+      this.torch(-3.18, .72, -3.11, false);
+      this.torch(3.06, .72, -4.64, false);
+    }
     if (level.theme === 'keep') this.hangKeepBanners(-level.depth / 2 + 1.67);
     if (stage.level === 'throne-hall') this.prepareRubble(level.tiles.filter((tile) => tile.piece === 'c' && tile.row > 0));
     if (level.theme === 'library') {
@@ -326,6 +332,40 @@ export class LevelArt {
     for (const angle of [-.70, .65, 1.93]) this.shape(box, x, .115, z, .13, .15, .65, 0x624635, angle);
     this.addFlame(x, .38, z, 1.65);
     this.addEmbers(x, .32, z, 0xf8a957, .052, 22);
+  }
+
+  private addGroundMist(level: Level): void {
+    const geometry = new THREE.PlaneGeometry(level.width * 1.9, level.depth * 1.75);
+    geometry.rotateX(-Math.PI / 2);
+    this.resources.push(geometry);
+    for (const [index, height] of [.22, .51].entries()) {
+      const material = new THREE.ShaderMaterial({
+        uniforms: { clock: { value: 0 }, phase: { value: index * 1.74 }, vapor: { value: new THREE.Color(0xadbddb) } },
+        vertexShader: `varying vec2 ground;
+          void main() { ground = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
+        fragmentShader: `uniform float clock;
+          uniform float phase;
+          uniform vec3 vapor;
+          varying vec2 ground;
+          void main() {
+            vec2 p = ground + vec2(clock * .018, 0.);
+            float rolling = sin(11. * p.x + sin(p.y * 21. + phase) * .9 + phase);
+            float strands = sin(30. * p.x + p.y * 51. + phase) * .28;
+            float edge = smoothstep(.0, .17, ground.x) * (1. - smoothstep(.84, 1., ground.x))
+              * smoothstep(.0, .16, ground.y) * (1. - smoothstep(.78, 1., ground.y));
+            float density = smoothstep(-.82, 1.14, rolling + strands) * edge;
+            gl_FragColor = vec4(vapor, density * .19);
+            #include <tonemapping_fragment>
+            #include <colorspace_fragment>
+          }`,
+        transparent: true, depthWrite: false,
+      });
+      const layer = new THREE.Mesh(geometry, material);
+      layer.position.set(0, height, -2.4);
+      this.object.add(layer);
+      this.groundMist.push(material);
+      this.resources.push(material);
+    }
   }
 
   private waystone(x: number, z: number): void {
@@ -1192,6 +1232,7 @@ export class LevelArt {
   }
 
   update(time: number, reducedMotion: boolean, marker: boolean, near: boolean, danger?: EnemyAttack): void {
+    for (const mist of this.groundMist) mist.uniforms.clock.value = reducedMotion ? 0 : time;
     this.pennants.forEach((flag, index) => {
       flag.rotation.x = reducedMotion ? 0 : .20 + Math.sin(time * 2.5 + index * .64) * .31;
       flag.rotation.z = reducedMotion ? 0 : Math.sin(time * 2.5 + index * .64 + .8) * .13;

@@ -16,6 +16,11 @@ const keepRoad: Palette = {
   clouds: 0xcaa2b5, hill: 0x594457, sunlight: 0xe5a37c,
 };
 
+const aldenAtNight: Palette = {
+  ground: 0x4d5971, path: 0x788198, horizon: 0x8797b3, sky: 0x202944,
+  clouds: 0xa2a9bf, hill: 0x495770, sunlight: 0xe1e9f6,
+};
+
 function noise(x: number, z: number): number {
   const value = Math.sin(x * 127.1 + z * 311.7) * 43758.5453123;
   return value - Math.floor(value);
@@ -70,11 +75,14 @@ function terrain(level: Level, palette: Palette, fork: boolean): THREE.Mesh<THRE
   return new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ vertexColors: true }));
 }
 
-function backdrop(palette: Palette): THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial> {
+function backdrop(palette: Palette, night: boolean): THREE.Mesh<THREE.SphereGeometry, THREE.ShaderMaterial> {
+  const lightDirection = night ? new THREE.Vector3(-.29, .09, -.95) : new THREE.Vector3(-.60, .055, -.78);
   const material = new THREE.ShaderMaterial({
     uniforms: {
       sky: { value: new THREE.Color(palette.sky) }, horizon: { value: new THREE.Color(palette.horizon) },
       clouds: { value: new THREE.Color(palette.clouds) }, sunlight: { value: new THREE.Color(palette.sunlight) },
+      lightDirection: { value: lightDirection.normalize() },
+      night: { value: night ? 1 : 0 },
     },
     vertexShader: `varying vec3 facing;
       void main() { facing = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }`,
@@ -82,6 +90,8 @@ function backdrop(palette: Palette): THREE.Mesh<THREE.SphereGeometry, THREE.Shad
       uniform vec3 horizon;
       uniform vec3 clouds;
       uniform vec3 sunlight;
+      uniform vec3 lightDirection;
+      uniform float night;
       varying vec3 facing;
       float cloudBand(float azimuth, float height, float center, float phase) {
         float wave = sin(azimuth * 7. + phase) * .018 + sin(azimuth * 17. - phase) * .008;
@@ -93,11 +103,18 @@ function backdrop(palette: Palette): THREE.Mesh<THREE.SphereGeometry, THREE.Shad
         float up = direction.y;
         float azimuth = atan(direction.x, -direction.z);
         vec3 color = mix(horizon, sky, smoothstep(-.13, .31, up));
-        float light = max(0., dot(direction, normalize(vec3(-.60, .055, -.78))));
-        color = mix(color, sunlight, pow(light, 19.) * .42);
-        float bands = cloudBand(azimuth, up, .085, 2.) * .30 + cloudBand(azimuth, up, .164, 3.1) * .23;
+        float light = max(0., dot(direction, lightDirection));
+        color = mix(color, sunlight, pow(light, mix(19., 59., night)) * .42);
+        if (night > .5) {
+          vec2 grid = vec2(azimuth * 121., up * 126.);
+          float seed = fract(sin(dot(floor(grid), vec2(127.1, 311.7))) * 43758.5453);
+          float point = 1. - smoothstep(.025, .125, length(fract(grid) - .5));
+          color += sunlight * point * smoothstep(.971, .999, seed) * smoothstep(.045, .145, up);
+        }
+        float bands = (cloudBand(azimuth, up, .085, 2.) * .30 + cloudBand(azimuth, up, .164, 3.1) * .23) * mix(1., .5, night);
         color = mix(color, clouds, bands);
-        color = mix(color, sunlight * 1.9, smoothstep(.99935, .99970, light) * .86);
+        float disc = smoothstep(mix(.99935, .99896, night), mix(.99970, .99931, night), light);
+        color = mix(color, sunlight * mix(1.9, 1.24, night), disc * .86);
         gl_FragColor = vec4(color, 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
@@ -195,9 +212,10 @@ function keepSilhouette(): THREE.InstancedMesh<THREE.BoxGeometry, THREE.MeshBasi
 
 export function landscape(level: Level, sceneId: number) {
   const roadToKeep = sceneId === 48;
-  const palette = roadToKeep ? keepRoad : palettes[level.theme];
+  const night = sceneId === 40;
+  const palette = roadToKeep ? keepRoad : night ? aldenAtNight : palettes[level.theme];
   if (!palette) return [];
-  const horizons = [backdrop(palette), ridge(palette, 2), ridge(palette, 1), ridge(palette, 0)];
+  const horizons = [backdrop(palette, night), ridge(palette, 2), ridge(palette, 1), ridge(palette, 0)];
   const ground = terrain(level, palette, sceneId === 35);
   if (level.theme === 'tower') ground.position.y = -9;
   if (roadToKeep) return [...horizons, ground, keepSilhouette()];
