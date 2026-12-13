@@ -101,6 +101,13 @@ interface TemplePassage {
   resolve: (completed: boolean) => void;
 }
 
+interface DodgeStep {
+  x: number;
+  z: number;
+  started: number;
+  progress: number;
+}
+
 interface GuardPursuit extends OpponentWalk {
   nextPath: number;
 }
@@ -138,6 +145,7 @@ export class World {
   private templePassage?: TemplePassage;
   private guildFarewell?: number;
   private duel?: Duel;
+  private dodgeStep?: DodgeStep;
   private duelVictoryAt = 0;
   private interacted = false;
   private stageId = 0;
@@ -236,6 +244,7 @@ export class World {
     this.animatedAttack = -Infinity;
     this.nextAmbientCheck = this.time;
     this.duel = undefined;
+    this.dodgeStep = undefined;
     this.duelVictoryAt = 0;
     this.lastStatus = '';
     this.art?.dispose();
@@ -473,6 +482,7 @@ export class World {
       this.opponent?.reset();
       this.player.reset();
       this.duel = undefined;
+      this.dodgeStep = undefined;
     }
     if (this.duel) return;
     if (this.encounterDistance() > encounterRange) {
@@ -753,6 +763,7 @@ export class World {
     if (!this.walkToMarker(threshold, thresholdRange + .12)) return Promise.resolve(false);
     if (this.duel) {
       this.duel = undefined;
+      this.dodgeStep = undefined;
       this.player.reset();
       this.opponent.reset();
     }
@@ -995,7 +1006,9 @@ export class World {
     const p = this.player.object;
     const enemy = this.opponent.object.position;
     p.rotation.y = Math.atan2(enemy.x - p.position.x, enemy.z - p.position.z);
-    if (action === 'dodge') this.move(p.position, Math.sin(p.rotation.y) * -.55, Math.cos(p.rotation.y) * -.55);
+    this.dodgeStep = action === 'dodge'
+      ? { x: -.55 * Math.sin(p.rotation.y), z: -.55 * Math.cos(p.rotation.y), started: this.time, progress: 0 }
+      : undefined;
     const animation = action === 'strike' ? (previous.heavy ? 'heavy' : strikes[(this.duel.combo + 2) % 3]) : action;
     this.player.animate(animation, true);
     if (this.duel.feedback === 'guarded') this.events.sound(this.duel.warded ? 'ward' : 'parry');
@@ -1132,6 +1145,16 @@ export class World {
 
   private updatePlayer(delta: number): void {
     if (this.stage?.fatal || this.duel?.health === 0) return;
+    if (this.dodgeStep) {
+      const dodge = this.dodgeStep;
+      const elapsed = Math.min(1, (this.time - dodge.started) / .22);
+      const progress = Math.sin(elapsed * Math.PI / 2);
+      const step = progress - dodge.progress;
+      this.move(this.player.object.position, dodge.x * step, dodge.z * step);
+      dodge.progress = progress;
+      if (elapsed === 1) this.dodgeStep = undefined;
+      return;
+    }
     if (this.wakeAt) {
       if (this.time >= this.wakeAt) {
         this.wakeAt = 0;

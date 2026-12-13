@@ -53,6 +53,8 @@
   challenger appears. Imral watches the trial from inside.
 - Kept story choices folded during required duels and revealed them at
   victory, leaving more of the fight visible.
+- Synced the dodge backstep to the character animation so the player moves
+  away over the course of the step.
 - Added deeper mountain scenery, layered skies and a wider outdoor camera.
 - Added clickable world markers and removed overlapping equipment from
   character models.
