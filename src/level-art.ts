@@ -43,6 +43,7 @@ interface Torch { flame: THREE.Mesh; light?: THREE.PointLight; seed: number; siz
 interface Gate { opening: Point; door: THREE.Group; light: THREE.Mesh<THREE.PlaneGeometry, THREE.MeshBasicMaterial> }
 interface SpellBolt { root: THREE.Group; light: THREE.MeshBasicMaterial; trail: THREE.MeshBasicMaterial }
 interface FallingStone { block: THREE.Mesh; start: THREE.Vector3; rest: THREE.Vector3; turn: number; delay: number }
+interface Spectator { body: THREE.Group; hand: THREE.Group; seed: number; angle: number }
 let glowTexture: THREE.CanvasTexture | undefined;
 
 function firelightTexture(): THREE.CanvasTexture {
@@ -76,6 +77,9 @@ export class LevelArt {
   private readonly spells: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>[] = [];
   private readonly exits: THREE.Mesh<THREE.RingGeometry, THREE.MeshBasicMaterial>[] = [];
   private readonly pennants: THREE.Mesh[] = [];
+  private readonly spectators: Spectator[] = [];
+  private arenaBell?: THREE.Group;
+  private verdictTime = 0;
   private readonly keepBanners: THREE.PlaneGeometry[] = [];
   private readonly groundMist: THREE.ShaderMaterial[] = [];
   private readonly chimneyPuffs: { mesh: THREE.Mesh<THREE.BufferGeometry, THREE.MeshBasicMaterial>; x: number; z: number; phase: number }[] = [];
@@ -113,8 +117,8 @@ export class LevelArt {
     this.outdoors = Boolean(style.outdoors);
     this.focus = level.focus;
     this.magicBase = new THREE.Vector3(level.focus.x + 1.12, .07, level.focus.z + .45);
-    this.background = new THREE.Color(sceneId === 48 ? 0x927780 : sceneId === 40 ? 0x657189 : style.background);
-    this.light = new THREE.Color(sceneId === 48 ? 0xdac6f0 : sceneId === 40 ? 0xbecbe8 : style.light);
+    this.background = new THREE.Color(sceneId === 48 ? 0x927780 : sceneId === 40 ? 0x657189 : sceneId === 22 ? 0x655155 : style.background);
+    this.light = new THREE.Color(sceneId === 48 ? 0xdac6f0 : sceneId === 40 ? 0xbecbe8 : sceneId === 22 ? 0xffd9a4 : style.light);
     if (style.outdoors) {
       for (const layer of landscape(level, sceneId)) {
         this.object.add(layer);
@@ -138,6 +142,8 @@ export class LevelArt {
       } else if (stage.level === 'temple-trail' && tile.piece === 'a' && tile.row === 0) {
         this.tile({ ...tile, piece: '.' }, level, style, false);
       } else if (stage.level === 'throne-hall' && tile.piece === 'c' && tile.row > 0) {
+        this.tile({ ...tile, piece: '.' }, level, style, false);
+      } else if (stage.level === 'arena' && tile.piece === '#' && Math.abs(tile.x) >= 4 && Math.abs(tile.x) <= 8 && Math.abs(tile.z) < 5) {
         this.tile({ ...tile, piece: '.' }, level, style, false);
       } else if (cellGate || forkArch) {
         this.tile({ ...tile, piece: '.' }, level, style, false);
@@ -879,13 +885,82 @@ export class LevelArt {
   }
 
   private arena({ x, z }: Point): void {
-    this.shape(cylinder, x, .025, z, 2.94, .12, 2.94, 0x6f6354);
-    this.shape(cylinder, x, .094, z, 2.64, .032, 2.64, 0x947f60);
+    this.shape(cylinder, x, .015, z - .24, 2.92, .08, 2.92, 0x8a6a4b);
+    this.shape(cylinder, x, .053, z - .24, 2.74, .016, 2.74, 0xc49863);
+    this.ring(2.47, 2.52, 0x9f713f, { x, z: z - .24 });
+    const cloths = [0x6c3743, 0x4f6660, 0x4b506c, 0x917648].map((color) => new THREE.MeshLambertMaterial({ color }));
+    const skin = [0x996b51, 0xd0a376, 0x724732].map((color) => new THREE.MeshLambertMaterial({ color }));
+    this.resources.push(...cloths, ...skin);
     for (const side of [-1, 1]) {
-      for (const row of [0, 1, 2]) {
-        this.shape(box, x + side * (4.7 + row * .49), .25 + row * .22, z - .6, .60, .48 + row * .44, 4.6, 0x59636b);
+      for (let row = 0; row < 3; row++) {
+        const platformX = x + side * (3.73 + row * .94);
+        const height = .36 + row * .45;
+        this.shape(box, platformX, height / 2, z - .85, .97, height, 5.74, 0x6c5e5b);
+        this.shape(box, platformX, height, z - .85, .99, .10, 5.78, 0x9b8370);
+        this.shape(box, platformX, height + .19, z - .85, .42, .34, 5.27, 0x6f4c3a);
+        for (let seat = 0; seat < 4; seat++) {
+          const index = row * 4 + seat + (side === 1 ? 12 : 0);
+          const seed = (Math.sin(index * 73.3) + 1) / 2;
+          const cloth = cloths[(index + row) % cloths.length];
+          const face = skin[(index + row * 2) % skin.length];
+          const seatZ = z - 2.73 + seat * 1.16 + (row % 2) * .27;
+          this.arenaSpectator(platformX, height + .34, seatZ, Math.atan2(x - platformX, .15 - seatZ), seed, cloth, face);
+        }
       }
+      this.shape(box, x + side * 3.18, .33, z - .85, .17, .12, 5.93, 0x9b713e);
+      for (const post of [-3.7, -1.8, .1, 2]) {
+        this.shape(box, x + side * 3.18, .23, z + post, .15, .46, .15, wood);
+      }
+      this.torch(x + side * 2.68, 1.1, z - 3.15, false);
     }
+    const bronze = new THREE.MeshLambertMaterial({ color: 0xc39555, side: THREE.DoubleSide });
+    const bellShape = new THREE.LatheGeometry([
+      new THREE.Vector2(.12, 0), new THREE.Vector2(.18, -.03), new THREE.Vector2(.22, -.17),
+      new THREE.Vector2(.24, -.37), new THREE.Vector2(.34, -.49), new THREE.Vector2(.35, -.56),
+      new THREE.Vector2(.29, -.55), new THREE.Vector2(.29, -.49),
+    ], 16);
+    this.resources.push(bronze, bellShape);
+    this.arenaBell = new THREE.Group();
+    this.arenaBell.position.set(x, 2.38, z - 4.68);
+    this.arenaBell.add(new THREE.Mesh(bellShape, bronze));
+    this.object.add(this.arenaBell);
+    this.shape(box, x, 2.43, z - 4.68, 1.93, .19, .35, wood);
+    for (const side of [-1, 1]) this.shape(box, x + side * .87, 1.25, z - 4.68, .22, 2.5, .25, wood);
+  }
+
+  private arenaSpectator(x: number, y: number, z: number, angle: number, seed: number, cloth: THREE.Material, face: THREE.Material): void {
+    const body = new THREE.Group();
+    body.position.set(x, y, z);
+    body.rotation.y = angle;
+    body.scale.setScalar(.90 + seed * .21);
+    const torso = new THREE.Mesh(rock, cloth);
+    torso.position.y = .27;
+    torso.scale.set(.29, .36, .19);
+    const hood = new THREE.Mesh(rock, cloth);
+    hood.position.set(0, .69, -.035);
+    hood.scale.set(.20, .24, .17);
+    const head = new THREE.Mesh(rock, face);
+    head.position.set(0, .66, .09);
+    head.scale.set(.123, .145, .095);
+    const hand = new THREE.Group();
+    hand.position.set(.22, .46, .027);
+    const sleeve = new THREE.Mesh(rock, cloth);
+    sleeve.position.y = .155;
+    sleeve.scale.set(.080, .205, .082);
+    const fist = new THREE.Mesh(rock, face);
+    fist.position.y = .34;
+    fist.scale.setScalar(.072);
+    hand.add(sleeve, fist);
+    body.add(torso, hood, head, hand);
+    this.object.add(body);
+    this.spectators.push({ body, hand, seed, angle });
+  }
+
+  animateVerdict(elapsed: number, reducedMotion: boolean): void {
+    if (!this.arenaBell) return;
+    this.verdictTime = elapsed;
+    const ring = Math.max(0, elapsed - .46);
+    this.arenaBell.rotation.x = reducedMotion ? 0 : Math.sin(ring * 14) * Math.max(0, 1 - ring / 1.19) * .48;
   }
 
   private templeGate(x: number, z: number): void {
@@ -1261,6 +1336,14 @@ export class LevelArt {
   }
 
   update(time: number, reducedMotion: boolean, marker: boolean, near: boolean, danger?: EnemyAttack): void {
+    for (const { body, hand, seed, angle } of this.spectators) {
+      const vote = this.verdictTime - seed * .38;
+      const raised = THREE.MathUtils.smoothstep(vote, .78, 1.19) * (1 - THREE.MathUtils.smoothstep(vote, 1.71, 2.21));
+      const sway = reducedMotion ? 0 : Math.sin(time * 1.75 + seed * 8) * .043;
+      body.rotation.y = angle + sway * 2.4;
+      body.rotation.z = sway - raised * .11;
+      hand.rotation.set(2.6 - raised * 2.82, .17, -.32 - raised * .21);
+    }
     for (const mist of this.groundMist) mist.uniforms.clock.value = reducedMotion ? 0 : time;
     this.pennants.forEach((flag, index) => {
       flag.rotation.x = reducedMotion ? 0 : .20 + Math.sin(time * 2.5 + index * .64) * .31;

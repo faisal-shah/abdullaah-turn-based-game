@@ -254,6 +254,31 @@ test('talks to No-name and follows the lantern trail to the keep', async ({ page
   await expect(page.getByRole('heading', { name: 'The Warden’s chamber', exact: true })).toBeVisible();
 });
 
+test('walks into the public arena and waits for the vote before recording the ending', async ({ page }) => {
+  await page.addInitScript(() => {
+    const key = 'abdullaah-turn-based-game.save';
+    if (!localStorage.getItem(key)) {
+      localStorage.setItem(key, JSON.stringify({ version: 1, path: [1, 4, 10], memories: [], loops: 0, endings: [] }));
+    }
+  });
+  await open(page);
+  await page.getByRole('button', { name: 'Surrender', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'The arena trial', exact: true })).toBeVisible();
+  await page.waitForFunction(() => window.__ready);
+  await expect(page.locator('#journal-count')).toHaveText('0');
+  const actions = page.locator('#actions');
+  await actions.getByRole('button', { name: 'Walk into the ring', exact: true }).click();
+  await actions.getByRole('button', { name: 'Face the verdict', exact: true }).click();
+  await expect(page.getByText('The crowd is voting…', { exact: true })).toBeVisible();
+  await expect(page.locator('#scene-index')).toHaveText('Scene 22');
+  await expect(page.getByText('The crowd votes. The young prince claims your service.', { exact: true })).toBeVisible();
+  await expect(page.locator('#journal-count')).toHaveText('1');
+  await page.reload();
+  await page.waitForFunction(() => window.__ready);
+  await expect(page.locator('#scene-index')).toHaveText('The End · Scene 22');
+  await expect(actions.getByRole('button', { name: 'Face the verdict', exact: true })).toBeHidden();
+});
+
 test('greets the villager to finish the homecoming', async ({ page }) => {
   await open(page, '?scene=37');
   await expect(page.locator('#scene-index')).toHaveText('Scene 37');

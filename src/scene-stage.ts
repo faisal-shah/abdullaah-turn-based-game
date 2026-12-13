@@ -91,7 +91,13 @@ export const stages: Record<number, SceneStage> = {
   19: { level: 'school', character: 'guard', effect: 'fire' },
   20: { level: 'school', character: 'mage', effect: 'ripples' },
   21: { level: 'corpse-room', character: 'skeleton', encounter: worldChoice('Take the map', 0) },
-  22: { level: 'arena', character: 'guard' },
+  22: {
+    level: 'arena', adventureTitle: 'The arena trial', character: 'guard', endingAfterInteraction: true,
+    encounter: {
+      kind: 'interact', label: 'Face the verdict', approachLabel: 'Walk into the ring',
+      result: 'The crowd votes. The young prince claims your service.', point: { x: 0, z: .44 }, range: .65,
+    },
+  },
   23: { level: 'library', character: 'hooded' },
   24: { level: 'library', character: 'mage', fatal: true },
   25: { level: 'dead-end', character: 'skeleton', encounter: mage('Examine the journal', 'The last lines are stained with blood.', journalPoint) },

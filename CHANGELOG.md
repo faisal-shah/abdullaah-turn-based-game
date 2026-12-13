@@ -67,6 +67,10 @@
   and open the library passage.
 - Gave Imral a plum hood, an indigo cloak and a leather eyepatch strap with
   a brass fastening.
+- Added a fullscreen control in Settings that returns to the game after
+  entering fullscreen.
+- Turned surrender into an arena trial. Walk into the ring, hear the bell, and
+  watch the crowd vote before the verdict appears.
 - Added deeper mountain scenery, layered skies and a wider outdoor camera.
 - Added clickable world markers and removed overlapping equipment from
   character models.

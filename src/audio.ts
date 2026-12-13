@@ -1,7 +1,7 @@
 export type Sound =
   | 'choice' | 'interact' | 'keys' | 'door' | 'lever' | 'paper' | 'cookie-tap'
   | 'fire' | 'ripples' | 'spell-release' | 'school-alarm' | 'guild-echo' | 'rubble'
-  | 'strike' | 'parry' | 'hit' | 'finish' | 'dodge' | 'windup' | 'cleave' | 'ward'
+  | 'strike' | 'parry' | 'hit' | 'finish' | 'dodge' | 'windup' | 'cleave' | 'ward' | 'arena-bell'
   | 'stone-step' | 'earth-step' | 'armor-step';
 type Sweep = [from: number, to: number, volume: number, waveform: OscillatorType];
 type Noise = [frequency: number, volume: number, bandwidth?: number];
@@ -20,6 +20,7 @@ const effects: Record<Sound, Effect> = {
   'spell-release': { duration: .22, sweep: [490, 208, .056, 'sine'], noise: [780, .069, 1.15] },
   'school-alarm': { duration: .78, sweep: [508, 475, .065, 'triangle'], noise: [1760, .052, .8] },
   'guild-echo': { duration: .88, sweep: [318, 165, .071, 'sine'], noise: [1120, .082, .65] },
+  'arena-bell': { duration: .91, sweep: [438, 421, .102, 'triangle'], noise: [1480, .065, 1.4] },
   rubble: { duration: 1.05, sweep: [93, 28, .07, 'triangle'], noise: [245, .21, .64] },
   strike: { duration: .15, sweep: [156, 69, .055, 'triangle'], noise: [1530, .13, .8] },
   parry: { duration: .23, sweep: [840, 650, .10, 'triangle'], noise: [2130, .16, 2.4] },

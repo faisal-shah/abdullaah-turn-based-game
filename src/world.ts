@@ -157,6 +157,7 @@ export class World {
   private guardPursuit?: GuardPursuit;
   private templePassage?: TemplePassage;
   private guildFarewell?: number;
+  private arenaVerdict?: { started: number; announced: boolean };
   private cookieOffering?: CookieOffering;
   private rubbleCast?: RubbleCast;
   private duel?: Duel;
@@ -196,7 +197,7 @@ export class World {
   }
   private get performing(): boolean {
     return Boolean(this.pickup || this.propAction || this.mapPickup || this.practiceCast || this.counterweightMoving
-      || this.templePassage || this.cookieOffering || this.rubbleCast || this.guildFarewell !== undefined || this.duelVictoryAt > this.time);
+      || this.templePassage || this.arenaVerdict || this.cookieOffering || this.rubbleCast || this.guildFarewell !== undefined || this.duelVictoryAt > this.time);
   }
   get hasCellKey(): boolean { return this.stageId === 2 && this.keyInHand; }
   get canMeltFrostSeal(): boolean {
@@ -250,6 +251,7 @@ export class World {
     this.opponentWalk = undefined;
     this.guardPursuit = undefined;
     this.guildFarewell = undefined;
+    this.arenaVerdict = undefined;
     this.cookieOffering = undefined;
     this.rubbleCast = undefined;
     this.keyInHand = false;
@@ -288,6 +290,7 @@ export class World {
       this.player.object.position.set(spawn.x, 0, spawn.z);
       this.player.object.rotation.y = Math.atan2(focus.x - spawn.x, focus.z - spawn.z);
     }
+    if (sceneId === 22 && completedEnding) this.player.object.position.set(0, 0, .92);
     if (stage.fatal) this.player.animate('fall', true);
     if (sceneId === 1 && !this.reduced.matches) {
       this.player.animate('rest', true);
@@ -301,6 +304,7 @@ export class World {
     if (change !== this.change) { opponent.dispose(); return; }
     opponent.object.position.set(focus.x, 0, focus.z);
     opponent.object.rotation.y = Math.atan2(spawn.x - focus.x, spawn.z - focus.z);
+    if (sceneId === 22) opponent.object.position.set(1.2, 0, -1.12);
     const arrivalGate = sceneId === 1 && !this.reduced.matches ? this.art.cellExit : undefined;
     if (arrivalGate) {
       opponent.object.position.set(arrivalGate.x, 0, arrivalGate.z - .58);
@@ -555,6 +559,13 @@ export class World {
       }
       const player = this.player.object;
       player.rotation.y = Math.atan2(point.x - player.position.x, point.z - player.position.z);
+      if (this.stageId === 22) {
+        this.clearInput();
+        player.rotation.y = Math.atan2(-player.position.x, -2.8 - player.position.z);
+        this.arenaVerdict = { started: this.time, announced: false };
+        this.publish();
+        return;
+      }
       if (this.stageId === 43) {
         if (!this.opponent || !this.companion) return;
         this.clearInput();
@@ -1082,6 +1093,22 @@ export class World {
     }
   }
 
+  private updateArenaVerdict(): void {
+    const verdict = this.arenaVerdict;
+    if (!verdict) return;
+    const elapsed = this.time - verdict.started;
+    this.art?.animateVerdict(elapsed, this.reduced.matches);
+    if (!verdict.announced && elapsed >= .65) {
+      verdict.announced = true;
+      this.opponent?.animate('interact', true);
+      this.events.sound('arena-bell');
+    }
+    if (elapsed >= 2.65) {
+      this.arenaVerdict = undefined;
+      this.interacted = true;
+    }
+  }
+
   private updateRubbleCast(): void {
     const cast = this.rubbleCast;
     if (!cast || !this.art || !this.level || !this.opponent) return;
@@ -1193,6 +1220,8 @@ export class World {
       this.lastWarning = danger;
     } else if (this.guildFarewell !== undefined) {
       status = { mode: 'event', label: 'The envoy scatters into the wind…' };
+    } else if (this.arenaVerdict) {
+      status = { mode: 'event', label: this.arenaVerdict.announced ? 'The crowd is voting…' : 'The arena falls quiet…' };
     } else if (this.cookieOffering) {
       status = { mode: 'event', label: this.cookieOffering.landed ? 'The twins are arriving…' : 'Placing the cookie…' };
     } else if (this.rubbleCast) {
@@ -1311,7 +1340,7 @@ export class World {
     }
     if (this.time < this.wakingUntil || (this.pickup && this.pickup.phase !== 'approach')
       || (this.propAction?.started !== undefined && !this.propAction.crossing) || this.mapPickup?.started !== undefined || this.practiceCast
-      || this.counterweightMoving || this.cookieOffering || this.rubbleCast || this.guildFarewell !== undefined) return;
+      || this.counterweightMoving || this.arenaVerdict || this.cookieOffering || this.rubbleCast || this.guildFarewell !== undefined) return;
     const x = Number(this.keys.has('KeyD') || this.keys.has('ArrowRight')) - Number(this.keys.has('KeyA') || this.keys.has('ArrowLeft'));
     const z = Number(this.keys.has('KeyS') || this.keys.has('ArrowDown')) - Number(this.keys.has('KeyW') || this.keys.has('ArrowUp'));
     const player = this.player.object;
@@ -1401,6 +1430,7 @@ export class World {
       this.player.update(step);
       this.updateCookieOffering();
       this.updateRubbleCast();
+      this.updateArenaVerdict();
       this.updatePickup();
       this.updatePropAction();
       this.updateMapPickup();
@@ -1417,7 +1447,7 @@ export class World {
     }
     const active = Boolean(this.duel && !isFinished(this.duel));
     const danger = this.duel && isTelegraphing(this.duel, this.time) ? incomingAttack(this.duel) : undefined;
-    const marker = !this.leftCell && !this.templePassage && !this.cookieOffering && !this.rubbleCast && this.guildFarewell === undefined && Boolean(this.hasCellKey || this.counterweightTarget()
+    const marker = !this.leftCell && !this.templePassage && !this.arenaVerdict && !this.cookieOffering && !this.rubbleCast && this.guildFarewell === undefined && Boolean(this.hasCellKey || this.counterweightTarget()
       || (this.stage?.encounter && this.stage.encounter.kind !== 'spell' && !this.interacted && (!this.duel || active)));
     this.art.setFocus(this.encounterPoint() ?? this.level.focus);
     if (this.opponent) {

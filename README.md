@@ -12,13 +12,14 @@ Progress, endings and settings save in the current browser.
 | Action | Keyboard | Touch |
 | --- | --- | --- |
 | Move | WASD, arrow keys, or click the ground | Tap the ground, drag in the world, or use the on-screen arrows |
-| Sprint | Hold Shift while moving | — |
+| Sprint | Hold Shift while moving | Drag farther on the movement stick |
 | Approach or interact | E or click the marker | Tap the marker or its action button |
 | Strike, parry, dodge | J, K, L | Tap the duel buttons |
 | Choose a story option or cast a word | 1, 2, 3 | Tap its button |
 
-The 3D world fills the browser window. Open **Read story** for the current
-scene’s full text. In a short landscape window, tap **Choices** to open the
+The 3D world fills the browser window. Select **Enter fullscreen** in Settings
+on supported browsers to use the whole display. Open **Read story** for the
+current scene’s full text. In a short landscape window, tap **Choices** to open the
 scene’s options. **Story mode** in Settings plays the script through choices
 alone and remains available when WebGL 2 is unavailable. The journal keeps
 discovered endings when you retry or restart.
@@ -27,7 +28,8 @@ choices as you explore.
 Collect the cell key, reach the marked gate, and use it to unlock the way out.
 Walk through the open gate to reach the fork.
 At the fork, take the open passage or use Ripples to float a runestone onto
-the plate that opens the library gate.
+the plate that opens the library gate. If you remember Combustion, you can
+also melt the seal on the gate.
 In harder duels, dodge when the red warning appears, then strike while the
 opponent recovers.
 

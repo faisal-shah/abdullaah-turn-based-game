@@ -35,6 +35,9 @@ const journal = element<HTMLDialogElement>('journal');
 const journalCount = element('journal-count');
 const view = element<HTMLButtonElement>('view-toggle');
 const settingsView = element<HTMLButtonElement>('settings-view');
+const fullscreenSetting = element('fullscreen-setting');
+const fullscreenNotice = element('fullscreen-notice');
+const fullscreenToggle = element<HTMLButtonElement>('fullscreen-toggle');
 const soundToggle = element<HTMLButtonElement>('sound-toggle');
 const qualityToggle = element<HTMLButtonElement>('quality-toggle');
 const audio = new GameAudio();
@@ -78,11 +81,17 @@ function storePreferences(): void {
 function reading(): boolean { return preferences.reading || !worldAvailable; }
 function paused(): boolean { return journal.open || settings.open; }
 
+function updateFullscreenSetting(): void {
+  fullscreenSetting.hidden = !document.fullscreenEnabled;
+  fullscreenToggle.textContent = document.fullscreenElement ? 'Exit fullscreen' : 'Enter fullscreen';
+}
+
 function updateSettings(): void {
   const label = reading() ? '3D adventure' : 'Story mode';
   view.textContent = label;
   settingsView.textContent = worldAvailable ? label : '3D unavailable';
   settingsView.disabled = !worldAvailable;
+  updateFullscreenSetting();
   soundToggle.textContent = preferences.sound ? 'On' : 'Off';
   soundToggle.setAttribute('aria-pressed', String(preferences.sound));
   qualityToggle.textContent = preferences.low ? 'Low' : 'Standard';
@@ -321,16 +330,17 @@ function renderInteraction(): void {
     stageState.append(health, enemy);
   }
   if (stage.fatal) stageState.textContent = '';
+  const approach = stage.encounter?.kind === 'interact' ? stage.encounter.approachLabel : undefined;
+  const walkLabel = world?.hasCellKey ? 'Walk to the gate' : approach ?? 'Walk to the marker';
   const mode = stagedChoice ? 'staged' : status.mode === 'exits'
     ? `exits:${status.nearest?.choice}:${status.lockedChoice}:${status.mechanism}:${status.inspection}:${status.busy}`
-    : `${status.mode}:${status.mode === 'near' ? status.label : ''}`;
+    : `${status.mode}:${status.mode === 'away' ? walkLabel : status.mode === 'near' ? status.label : ''}`;
   if (mode === actionMode) return;
   actionMode = mode;
   actions.replaceChildren();
   if (stagedChoice) return;
   if (status.mode === 'away') {
-    const label = world?.hasCellKey ? 'Walk to the gate' : 'Walk to the marker';
-    actions.append(actionButton(label, 'E', () => world?.interact()));
+    actions.append(actionButton(walkLabel, 'E', () => world?.interact()));
   } else if (status.mode === 'near' || status.mode === 'lost') {
     actions.append(actionButton(status.mode === 'lost' ? 'Retry duel' : status.label, 'E', () => world?.interact()));
   } else if (status.mode === 'exits') {
@@ -553,6 +563,23 @@ worldMarker.addEventListener('click', () => {
 });
 view.addEventListener('click', toggleView);
 settingsView.addEventListener('click', toggleView);
+document.addEventListener('fullscreenchange', updateFullscreenSetting);
+fullscreenToggle.addEventListener('click', async () => {
+  fullscreenNotice.hidden = true;
+  fullscreenToggle.disabled = true;
+  try {
+    if (document.fullscreenElement) await document.exitFullscreen();
+    else {
+      await document.documentElement.requestFullscreen();
+      if (settings.open) settings.close();
+    }
+  } catch {
+    fullscreenNotice.hidden = false;
+  } finally {
+    fullscreenToggle.disabled = false;
+    updateFullscreenSetting();
+  }
+});
 element('journal-open').addEventListener('click', openJournal);
 element('settings-open').addEventListener('click', () => { settings.showModal(); world?.setPaused(true); });
 element('restart').addEventListener('click', () => { settings.close(); go(restart(progress)); });
