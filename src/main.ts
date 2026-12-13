@@ -243,19 +243,21 @@ function chooseInWorld(index: number): void {
 function renderChoices(): void {
   const scene = sceneOf(progress);
   const labels = !reading() && !storyExpanded ? adventureChoices[scene.id] : undefined;
-  chapter.classList.toggle('compact-choices', Boolean(labels));
   const inWorldChoices = !reading() && (Boolean(stages[scene.id].exits) || (scene.id === 2 && world?.hasCellKey));
+  const awaitingDuel = blocked();
+  const showChoices = !inWorldChoices && (!awaitingDuel || storyExpanded);
   const ending = endingVisible();
-  chapter.classList.toggle('scene-hud', !reading() && !storyExpanded && !ending && (inWorldChoices || !scene.choices.length));
-  choices.hidden = Boolean(inWorldChoices);
-  choiceToggle.hidden = Boolean(inWorldChoices);
+  chapter.classList.toggle('compact-choices', Boolean(labels && showChoices));
+  chapter.classList.toggle('scene-hud', !reading() && !storyExpanded && !ending && (!showChoices || !scene.choices.length));
+  choices.hidden = !showChoices;
+  choiceToggle.hidden = !showChoices;
   const buttons = (inWorldChoices ? [] : scene.choices).map(({ text }, index) => {
     const button = choiceButton(labels?.[index] ?? text, () => select(index), index + 1);
-    button.disabled = blocked() || Boolean(stagedChoice) || (!reading() && !world);
+    button.disabled = awaitingDuel || Boolean(stagedChoice) || (!reading() && !world);
     return button;
   });
   choices.replaceChildren(...buttons);
-  if (scene.choices.length && blocked()) {
+  if (scene.choices.length && awaitingDuel && showChoices) {
     const note = document.createElement('p');
     note.className = 'choice-hint';
     note.textContent = 'Win the duel in the 3D world to continue.';

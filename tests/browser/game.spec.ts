@@ -274,7 +274,10 @@ test('clicks to walk and plays footsteps with sound effects enabled', async ({ p
 test('enters the training duel, enables choices after victory and exposes story mode', async ({ page }) => {
   await open(page, '?scene=7');
   const nextChoice = page.getByRole('button', { name: 'Take the weapons and follow Imral', exact: true });
-  await expect(nextChoice).toBeDisabled();
+  await expect(nextChoice).toBeHidden();
+  await page.getByRole('button', { name: 'Read story', exact: true }).click();
+  await expect(page.locator('#choices').getByRole('button').first()).toBeDisabled();
+  await page.getByRole('button', { name: 'Hide story', exact: true }).click();
   await page.keyboard.down('KeyW');
   await page.keyboard.down('KeyD');
   await expect(page.getByRole('button', { name: 'Practice sparring', exact: true })).toBeVisible();
@@ -283,10 +286,12 @@ test('enters the training duel, enables choices after victory and exposes story 
   await page.keyboard.press('KeyE');
   const strike = page.getByRole('button', { name: 'Strike', exact: true });
   await expect(strike).toBeVisible();
+  await expect(nextChoice).toBeHidden();
   await expect(async () => {
     await page.keyboard.press('KeyJ');
     await expect(page.getByText('Duel won.')).toBeVisible({ timeout: 650 });
   }).toPass({ timeout: 10_000, intervals: [100] });
+  await expect(nextChoice).toBeVisible();
   await expect(nextChoice).toBeEnabled();
   await page.getByRole('button', { name: 'Story mode', exact: true }).click();
   await expect(page.locator('.viewport')).toBeHidden();
